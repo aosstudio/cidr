@@ -49,16 +49,24 @@ case ${1:-} in
             64084b83dfdd28a9869a4580189f0a658c6eae6f2f466c95a9029eb98bdbf50a)
         lldb=$(fetch "$llvm/aosstudio-lldb-21.1.8-x86_64-linux-gnu.tar.gz" \
             8c1f019ca4a608bee7ad417870a77fbc46e5ed25b1538ff33aa50c828cc4e219)
-        server=$(fetch "$llvm/aosstudio-lldb-server-21.1.8-android-x86_64.tar.gz" \
-            d41976dc55dfcc0cc22c40c69f6ac96f8f35b1c99e3e768e7e9ae3347e2f88fd)
+        declare -A servers=(
+            [arm64-v8a]=9ab8c27a21bc3a3c23ed33cb514db50f524b388305f1afa7af0940d5feacf705
+            [armeabi-v7a]=ef9992e17f600c5a62192f82649d7c11d7ff6ceb005c64cfd4a1d16e8c1407be
+            [x86]=57af1caffa0f42e25141ba8daa8ed02bc7041950e96e9ec997fb7a960dd252eb
+            [x86_64]=d41976dc55dfcc0cc22c40c69f6ac96f8f35b1c99e3e768e7e9ae3347e2f88fd
+        )
+        for abi in "${!servers[@]}"; do
+            server=$(fetch "$llvm/aosstudio-lldb-server-21.1.8-android-$abi.tar.gz" "${servers[$abi]}")
+            mkdir -p "$cache/servers/$abi"
+            tar -xzf "$server" -C "$cache/servers/$abi"
+        done
         ndk=$(fetch https://github.com/aosstudio/ndk/releases/download/latest/aosstudio-ndk-28.2.13676358-x86_64-linux-gnu.zip \
             b43589b4d9937fe3b425f585865948fca50ec0248d80080b43919f00de1ca61d)
-        mkdir -p "$cache"/{clang,lldb,server}
+        mkdir -p "$cache"/{clang,lldb}
         tar -xzf "$clang" -C "$cache/clang"
         tar -xzf "$lldb" -C "$cache/lldb"
-        tar -xzf "$server" -C "$cache/server"
         unzip -qo "$ndk" -d "$cache"
-        bash test/integration.sh "$studio" "$cache/clang" "$cache/lldb" "$cache/server" "$cache/ndk-28.2.13676358"
+        bash test/integration.sh "$studio" "$cache/clang" "$cache/lldb" "$cache/servers" "$cache/ndk-28.2.13676358"
         ;;
     *)
         echo "Usage: $0 {format|lint|build|test}" >&2

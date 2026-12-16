@@ -47,9 +47,11 @@ import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.jetbrains.concurrency.AsyncPromise
 import org.jetbrains.concurrency.Promise
 
-class NativeDebugProcess(
+class NativeDebugProcess
+internal constructor(
   session: XDebugSession,
   private val client: Client,
+  private val architecture: ProcessAbi,
   private val state: NativeAndroidDebuggerState,
   private val console: ConsoleView?,
   private val javaDebugger: AndroidJavaDebugger?,
@@ -59,7 +61,7 @@ class NativeDebugProcess(
   private val queue = AppExecutorUtil.createBoundedApplicationPoolExecutor("Android LLDB", 1)
   private val closing = AtomicBoolean()
   private val finished = AsyncPromise<Any>()
-  private val target = AndroidTarget(client)
+  private val target = AndroidTarget(client, architecture)
   private val breakpoints = NativeBreakpoints(session, ::submit)
   private val launchContext = if (launched) appContext else null
 
@@ -140,16 +142,13 @@ class NativeDebugProcess(
     check(app == null || app.project === project && app.applicationId == client.clientData.packageName) {
       "Native symbols belong to another application."
     }
+    val abi = architecture.abi
     val symbols = runReadActionBlocking {
-      app?.getSymDirs(listOf(Abi.X86_64))?.map { it.dir } ?: ProjectSymbolSource(project).getDirsFor(Abi.X86_64)
+      app?.getSymDirs(listOf(abi))?.map { it.dir } ?: ProjectSymbolSource(project).getDirsFor(abi)
     }
     val paths = (symbols + state.symbolDirs.map(::File)).filterTo(linkedSetOf()) { it.isDirectory }
-    check(paths.isNotEmpty()) { "No x86_64 symbols. Sync and build the selected application first." }
-    val images =
-      target.prepare(
-        Path.of(PathManager.getSystemPath(), "android-ndk"),
-        tools.resolve("android/x86_64/bin/lldb-server"),
-      )
+    check(paths.isNotEmpty()) { "No $abi symbols. Sync and build the selected application first." }
+    val images = target.prepare(Path.of(PathManager.getSystemPath(), "android-ndk"), tools)
     val search = buildString {
       append("settings set target.exec-search-paths ").append(quote(images.toString()))
       for (dir in paths) append(' ').append(quote(dir.path))
@@ -186,8 +185,8 @@ class NativeDebugProcess(
     if (closing.get()) return
     val options =
       mutableMapOf<String, Any>(
-        "program" to images.resolve("app_process64").toString(),
-        "targetTriple" to "x86_64-linux-android",
+        "program" to images.resolve(architecture.program).toString(),
+        "targetTriple" to architecture.triple,
         "gdb-remote-hostname" to "127.0.0.1",
         "gdb-remote-port" to target.start(),
         // LLDB 21 can stall while loading a running Android app's modules in parallel over ADB.
@@ -202,7 +201,7 @@ class NativeDebugProcess(
     // Without a build ID, stripping changes LLDB's CRC-based UUID. Only remap the
     // newly deployed app's libraries, never an arbitrary process on manual attach.
     if (launchContext != null) {
-      libraryMapping(target.packagePaths(), paths.first())?.let { options["preRunCommands"] = listOf(it) }
+      libraryMapping(target.packagePaths(), abi, paths.first())?.let { options["preRunCommands"] = listOf(it) }
     }
     val mappings = app?.sourceMap.orEmpty().toMutableMap()
     if (state.SOURCE_ROOT.isNotBlank()) mappings[state.SOURCE_ROOT] = root
@@ -421,9 +420,9 @@ class NativeDebugProcess(
 
     private fun quote(path: String) = "\"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-    internal fun libraryMapping(packagePaths: String, symbols: File): String? {
+    internal fun libraryMapping(packagePaths: String, abi: Abi, symbols: File): String? {
       val apk = packagePaths.lineSequence().firstOrNull { it.startsWith("package:/data/app/") && it.endsWith("/base.apk") } ?: return null
-      val installed = apk.removePrefix("package:").removeSuffix("/base.apk") + "/lib/x86_64"
+      val installed = apk.removePrefix("package:").removeSuffix("/base.apk") + "/lib/${abi.cpuArch}"
       return "target modules search-paths add ${quote(installed)} ${quote(symbols.path)}"
     }
 

@@ -1,12 +1,14 @@
 package org.aosstudio.test
 
 import com.android.tools.ndk.debug.NativeDebugProcess
+import com.android.tools.ndk.debug.ProcessAbi
 import com.intellij.openapi.ui.MessageType
 import com.intellij.xdebugger.XDebugSession
 import com.intellij.xdebugger.frame.XSuspendContext
 import java.io.EOFException
 import java.io.File
 import java.lang.reflect.Proxy
+import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
@@ -17,22 +19,37 @@ object NativeDebuggerTest {
   @JvmStatic
   fun main(args: Array<String>) {
     rejectedStepOut()
-    val (lldb, app, install, symbols) = args
-    breakpointWithoutBuildId(lldb, app, install, File(symbols))
+    val (tools, install) = args
+    for ((arch, app, symbols) in args.drop(2).chunked(3)) {
+      val bits = if (arch == "arm64" || arch == "x86_64") 64 else 32
+      val target = checkNotNull(ProcessAbi.from("$bits-bit ($arch)"))
+      check(ProcessAbi.from(arch) == target && ProcessAbi.from(target.abi.toString()) == target)
+      check(target.program == "app_process$bits" && target.linker == if (bits == 64) "linker64" else "linker")
+      val server = target.server(Path.of(tools)).toFile()
+      check(server.canExecute())
+      // EI_CLASS and e_machine must agree with the application's ELF header.
+      val executable = server.inputStream().use { it.readNBytes(20) }
+      val library = File(app).inputStream().use { it.readNBytes(20) }
+      check(listOf(4, 18, 19).all { executable[it] == library[it] }) { "Wrong lldb-server for $arch" }
+      breakpointWithoutBuildId("$tools/bin/lldb", app, install, File(symbols), target)
+    }
+    check(ProcessAbi.from(null) == null && ProcessAbi.from("32-bit (arm64)") == null && ProcessAbi.from("riscv64") == null)
     println("NativeDebuggerTest passed")
   }
 
-  private fun breakpointWithoutBuildId(lldb: String, app: String, install: String, symbols: File) {
-    val packages = "package:$install/split_config.x86_64.apk\npackage:$install/base.apk"
-    val mapping = checkNotNull(NativeDebugProcess.libraryMapping(packages, symbols))
+  private fun breakpointWithoutBuildId(lldb: String, app: String, install: String, symbols: File, target: ProcessAbi) {
+    val packages = "package:$install/split_config.${target.abi}.apk\npackage:$install/base.apk"
+    val mapping = checkNotNull(NativeDebugProcess.libraryMapping(packages, target.abi, symbols))
+    val name = "Java_sample_Native_${target.abi.cpuArch}"
     val process =
       ProcessBuilder(
           lldb,
           "--batch",
           "--no-lldbinit",
-          app,
           "-o",
-          "breakpoint set -n Java_sample_Native_x86_64",
+          "target create --arch ${target.triple} \"$app\"",
+          "-o",
+          "breakpoint set -n $name",
           "-o",
           mapping,
           "-o",
@@ -44,7 +61,7 @@ object NativeDebuggerTest {
     check(
       process.waitFor() == 0 &&
         output.lineSequence().any {
-          "libsample.so" in it && "Java_sample_Native_x86_64" in it && "symbols.cpp:" in it
+          "libsample.so" in it && name in it && "symbols.cpp:" in it
         },
     ) {
       output

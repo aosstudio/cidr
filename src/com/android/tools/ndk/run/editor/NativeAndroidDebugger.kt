@@ -7,6 +7,7 @@ import com.android.tools.idea.execution.common.debug.impl.java.AndroidJavaDebugg
 import com.android.tools.idea.gradle.project.facet.ndk.NdkFacet
 import com.android.tools.idea.projectsystem.ApplicationProjectContext
 import com.android.tools.ndk.debug.NativeDebugProcess
+import com.android.tools.ndk.debug.ProcessAbi
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.ui.ConsoleView
@@ -83,21 +84,13 @@ protected constructor(
         ) {
           throw ExecutionException("Cannot identify the debuggable application.")
         }
-        if (!supportsAbi(client)) {
-          throw ExecutionException("This LLDB server requires an x86_64 process. Found ${data.abi}")
-        }
-        return NativeDebugProcess(session, client, state, console, javaDebugger, context, launched)
+        val architecture =
+          ProcessAbi.from(data.abi) ?: throw ExecutionException("Unsupported Android process ABI: ${data.abi ?: "unknown"}")
+        return NativeDebugProcess(session, client, architecture, state, console, javaDebugger, context, launched)
       }
     }
 
   companion object {
-    internal fun supportsAbi(client: Client) =
-      when (client.clientData.abi) {
-        "x86_64",
-        "64-bit (x86_64)" -> true
-        else -> false
-      }
-
     internal fun configurable(): AndroidDebuggerConfigurable<NativeAndroidDebuggerState> =
       object : AndroidDebuggerConfigurable<NativeAndroidDebuggerState>() {
         private val symbols = JTextArea(2, 32)

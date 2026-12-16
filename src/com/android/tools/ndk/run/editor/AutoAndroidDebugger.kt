@@ -1,12 +1,12 @@
 package com.android.tools.ndk.run.editor
 
 import com.android.ddmlib.Client
-import com.android.sdklib.devices.Abi
 import com.android.tools.idea.execution.common.debug.AndroidDebugger
 import com.android.tools.idea.execution.common.debug.AndroidDebuggerConfigurable
 import com.android.tools.idea.project.FacetBasedApplicationProjectContext
 import com.android.tools.idea.projectsystem.ApplicationProjectContext
 import com.android.tools.nativeSymbolizer.NdkSymbolSource
+import com.android.tools.ndk.debug.ProcessAbi
 import com.android.tools.ndk.run.NativeDebuggerAppContextProvider
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.ui.ConsoleView
@@ -41,26 +41,22 @@ open class AutoAndroidDebugger : AndroidDebugger<AutoAndroidDebuggerState> {
   protected open fun isNativeProject(project: Project) = hybrid.supportsProject(project)
 
   protected open fun isNativeDeployment(project: Project, client: Client) =
-    isNativeProject(project) && NativeAndroidDebugger.supportsAbi(client)
+    isNativeProject(project) && ProcessAbi.from(client.clientData.abi) != null
 
   private fun useDual(project: Project, client: Client, context: ApplicationProjectContext?): Boolean {
-    if (
-      !TrustedProjects.isProjectTrusted(project) ||
-        !NativeAndroidDebugger.supportsAbi(client) ||
-        context == null ||
-        context.applicationId != client.clientData.packageName
-    )
+    val abi = ProcessAbi.from(client.clientData.abi)?.abi ?: return false
+    if (!TrustedProjects.isProjectTrusted(project) || context == null || context.applicationId != client.clientData.packageName)
       return false
     val nativeApp = NativeDebuggerAppContextProvider.getNativeDebuggerAppContext(project, context)
     if (nativeApp != null) {
-      return isNativeDeployment(project, client) && nativeApp.getSymDirs(listOf(Abi.X86_64)).isNotEmpty()
+      return isNativeDeployment(project, client) && nativeApp.getSymDirs(listOf(abi)).isNotEmpty()
     }
     if (context !is FacetBasedApplicationProjectContext) return false
     val dirs = mutableSetOf<File>()
     runReadActionBlocking {
       // Restrict detection to this app and its dependencies, even in a mixed Gradle workspace.
       ModuleRootManager.getInstance(context.facet.module).orderEntries().recursively().productionOnly().forEachModule {
-        dirs.addAll(NdkSymbolSource(it).getDirsFor(Abi.X86_64))
+        dirs.addAll(NdkSymbolSource(it).getDirsFor(abi))
         true
       }
     }
