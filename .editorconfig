@@ -1,0 +1,7 @@
+root = true
+
+[*.kt]
+indent_style = space
+indent_size = 2
+max_line_length = 140
+ktfmt_trailing_comma_management_strategy = complete

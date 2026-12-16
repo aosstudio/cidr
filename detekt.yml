@@ -1,0 +1,43 @@
+# ktfmt owns layout. These checks run without resolving the IDE's Kotlin or JVM types.
+build:
+  maxIssues: 0
+config:
+  validation: true
+
+empty-blocks:
+  EmptyCatchBlock:
+    active: true
+  EmptyIfBlock:
+    active: true
+  EmptyTryBlock:
+    active: true
+
+exceptions:
+  RethrowCaughtException:
+    active: true
+  ReturnFromFinally:
+    active: true
+  SwallowedException:
+    active: true
+  ThrowingExceptionFromFinally:
+    active: true
+
+potential-bugs:
+  EqualsWithHashCodeExist:
+    active: true
+  ExplicitGarbageCollectionCall:
+    active: true
+  InvalidRange:
+    active: true
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnusedUnaryOperator:
+    active: true
+  WrongEqualsTypeParameter:
+    active: true
+
+style:
+  UnusedPrivateClass:
+    active: true
+  UnusedPrivateMember:
+    active: true

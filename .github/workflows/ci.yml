@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check shell scripts and Kotlin sources
+        run: ./ci.sh lint
+
+      - name: Build the CIDR plugin
+        run: ./ci.sh build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-ndk.jar
+          path: out/android-ndk.jar
+          archive: false
+          if-no-files-found: error
+
+      - name: Install Linux runtime dependencies for the native tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4t64 libedit2 libexpat1 libffi8 libipt2 liblzma5 libncurses6 libz3-4 libzstd1 zlib1g
+
+      - name: Run plugin and native tool tests
+        run: ./ci.sh test
