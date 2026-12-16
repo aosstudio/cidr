@@ -35,6 +35,7 @@
     <xdebugger.breakpointType implementation="com.android.tools.ndk.debug.NativeBreakpointType"/>
     <fileType name="Android C/C++" language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.OCFileType"
               fieldName="INSTANCE" extensions="c;cc;cpp;cxx;c++;h;hh;hpp;hxx;h++;inl;ipp;tpp;m;mm"/>
+    <fileIconProvider implementation="com.jetbrains.cidr.lang.OCFileIconProvider"/>
     <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
     <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
   </extensions>
