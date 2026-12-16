@@ -4,6 +4,7 @@ import com.android.ddmlib.Client
 import com.android.ddmlib.ClientData
 import com.android.ddmlib.CollectingOutputReceiver
 import com.android.ddmlib.IDevice
+import com.android.sdklib.devices.Abi
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.concurrency.AppExecutorUtil
@@ -16,8 +17,28 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
+internal enum class ProcessAbi(val abi: Abi, val triple: String) {
+  ARM64(Abi.ARM64_V8A, "aarch64-linux-android"),
+  ARM(Abi.ARMEABI_V7A, "armv7-linux-androideabi"),
+  X86(Abi.X86, "i386-linux-android"),
+  X86_64(Abi.X86_64, "x86_64-linux-android");
+
+  private val bits = abi.addressSizeInBytes * 8
+  val program = "app_process$bits"
+  val linker = if (bits == 64) "linker64" else "linker"
+
+  fun server(tools: Path): Path = tools.resolve("android/$abi/bin/lldb-server")
+
+  companion object {
+    // ART reports the process instruction set, which may differ from the device's primary ABI.
+    fun from(value: String?): ProcessAbi? = entries.firstOrNull {
+      value == it.abi.toString() || value == it.abi.cpuArch || value == "${it.bits}-bit (${it.abi.cpuArch})"
+    }
+  }
+}
+
 /** Owns one run-as server, its ADB forward and the executable images for this device. */
-internal class AndroidTarget(private val client: Client) : AutoCloseable {
+internal class AndroidTarget(private val client: Client, private val architecture: ProcessAbi) : AutoCloseable {
   private val device = client.device
   private val name = "lldb-${UUID.randomUUID()}"
   private val runAs = "run-as ${client.clientData.packageName} "
@@ -48,12 +69,14 @@ internal class AndroidTarget(private val client: Client) : AutoCloseable {
 
   fun packagePaths() = output("pm path ${client.clientData.packageName}")
 
-  fun prepare(directory: Path, binary: Path): Path {
+  fun prepare(directory: Path, tools: Path): Path {
+    val binary = architecture.server(tools)
+    if (!Files.isRegularFile(binary)) throw IOException("Missing lldb-server for ${architecture.abi}: $binary")
     Files.createDirectories(directory)
     val local = Files.createTempDirectory(directory, "lldb-")
     images = local
     // LLDB's POSIX dynamic loader needs both images to resolve libraries mapped from APKs.
-    for (file in listOf("app_process64", "linker64")) {
+    for (file in listOf(architecture.program, architecture.linker)) {
       device.pullFile("/system/bin/$file", local.resolve(file).toString())
     }
     if (!client.isValid) throw IOException("Application exited before attach")
