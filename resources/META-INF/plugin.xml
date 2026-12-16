@@ -1,0 +1,45 @@
+<idea-plugin>
+  <id>com.android.tools.ndk</id>
+  <module value="com.intellij.cidr.lang"/>
+  <module value="com.intellij.modules.cidr.debugger"/>
+  <name>AOSStudio CIDR</name>
+  <version>0.1.0</version>
+  <vendor>AOSStudio</vendor>
+  <description>Android Gradle native workspaces, C/C++ editing with clangd and native debugging with LLDB.</description>
+  <idea-version since-build="262" until-build="262.*"/>
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.modules.lsp</depends>
+  <depends>org.jetbrains.android</depends>
+  <depends>com.intellij.java</depends>
+  <depends>com.intellij.gradle</depends>
+  <depends optional="true" config-file="textmate.xml">org.jetbrains.plugins.textmate</depends>
+  <extensionPoints>
+    <extensionPoint qualifiedName="cidr.lang.includeHelper" interface="com.jetbrains.cidr.lang.OCIncludeHelper"/>
+    <extensionPoint qualifiedName="cidr.lang.ownModuleDetector" interface="com.jetbrains.cidr.project.workspace.CidrOwnModuleDetector"/>
+    <extensionPoint qualifiedName="cidr.debugger.languageSupport" beanClass="com.intellij.lang.LanguageExtensionPoint">
+      <with attribute="implementationClass" implements="com.jetbrains.cidr.execution.debugger.OCDebuggerLanguageSupport"/>
+    </extensionPoint>
+    <extensionPoint name="run.NativeDebuggerAppContextProvider" interface="com.android.tools.ndk.run.NativeDebuggerAppContextProvider" area="IDEA_PROJECT" dynamic="true"/>
+  </extensionPoints>
+  <extensions defaultExtensionNs="com.android.tools.idea.ndk">
+    <nativeWorkspaceProvider implementation="com.android.tools.ndk.NativeWorkspace"/>
+  </extensions>
+  <extensions defaultExtensionNs="com.android.run">
+    <androidDebugger implementation="com.android.tools.ndk.run.editor.AutoAndroidDebugger"/>
+    <androidDebugger implementation="com.android.tools.ndk.run.editor.HybridAndroidDebugger"/>
+    <androidDebugger implementation="com.android.tools.ndk.run.editor.NativeAndroidDebugger"/>
+  </extensions>
+  <extensions defaultExtensionNs="com.intellij">
+    <!-- Load the Android plugin's native source root serializer. -->
+    <jps.plugin/>
+    <xdebugger.breakpointType implementation="com.android.tools.ndk.debug.NativeBreakpointType"/>
+    <fileType name="Android C/C++" language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.OCFileType"
+              fieldName="INSTANCE" extensions="c;cc;cpp;cxx;c++;h;hh;hpp;hxx;h++;inl;ipp;tpp;m;mm"/>
+    <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
+    <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
+  </extensions>
+  <projectListeners>
+    <listener class="com.android.tools.ndk.NativeWorkspace"
+              topic="com.android.tools.idea.gradle.project.sync.GradleSyncListenerWithRoot"/>
+  </projectListeners>
+</idea-plugin>
