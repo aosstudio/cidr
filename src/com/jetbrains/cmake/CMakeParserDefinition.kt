@@ -14,7 +14,7 @@ import java.util.regex.Pattern
 
 internal val COMMAND = IElementType("COMMAND", CMakeLanguage)
 private val WORD = IElementType("WORD", CMakeLanguage)
-private val COMMENT = IElementType("COMMENT", CMakeLanguage)
+internal val COMMENT = IElementType("COMMENT", CMakeLanguage)
 private val LITERAL = IElementType("LITERAL", CMakeLanguage)
 internal val punctuation = "(){}[]".associateWith { IElementType(it.toString(), CMakeLanguage) }
 
@@ -87,7 +87,7 @@ internal open class CMakeCacheParserDefinition(private val language: Language = 
       override fun getFileType() = provider.fileType
     }
 
-  override fun createElement(node: ASTNode) = ASTWrapperPsiElement(node)
+  override fun createElement(node: ASTNode) = if (node.elementType == COMMAND) CMakeCommand(node) else ASTWrapperPsiElement(node)
 
   override fun getCommentTokens(): TokenSet = TokenSet.EMPTY
 

@@ -7,13 +7,69 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.IconLoader
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiFileFactory
+import com.intellij.psi.PsiManager
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestApplicationManager
 import com.intellij.util.IconUtil
+import java.nio.file.Files
 import junit.framework.TestCase
 
 class HighlightingTest : TestCase() {
+  fun testCMakeNavigationBeforeSync() {
+    TestApplicationManager.getInstance()
+    val root = Files.createTempDirectory("cmake")
+    fun write(path: String, content: String = "") {
+      val file = root.resolve(path)
+      Files.createDirectories(file.parent)
+      Files.writeString(file, content)
+    }
+    val script =
+      """
+      set(CMAKE_MODULE_PATH "${'$'}{CMAKE_CURRENT_SOURCE_DIR}/modules")
+      include(Helper OPTIONAL)
+      include(modules/config.cmake)
+      list(PREPEND CMAKE_MODULE_PATH overrides)
+      include(Helper)
+      add_subdirectory("sub dir" output)
+      unset(CMAKE_MODULE_PATH)
+      # include(ignored)
+      message("include(fake)")
+      """
+        .trimIndent()
+    val included =
+      """
+      include("${'$'}{CMAKE_CURRENT_LIST_DIR}/Helper.cmake")
+      INCLUDE("${'$'}{CMAKE_CURRENT_SOURCE_DIR}/Helper.cmake")
+      include([=[other file.cmake]=])
+      include(Helper)
+      """
+        .trimIndent()
+    write("CMakeLists.txt", script)
+    write("modules/config.cmake", included)
+    write("sub dir/CMakeLists.txt", "include(Helper)")
+    for (file in listOf("modules/Helper.cmake", "overrides/Helper.cmake", "Helper.cmake", "other file.cmake")) write(file)
+
+    val directory = requireNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(root))
+    val manager = PsiManager.getInstance(ProjectManager.getInstance().defaultProject)
+    ReadAction.runBlocking<RuntimeException> {
+      fun file(path: String) = requireNotNull(manager.findFile(requireNotNull(directory.findFileByRelativePath(path))))
+      val main = file("CMakeLists.txt")
+      val config = file("modules/config.cmake")
+      assertEquals(file("modules/Helper.cmake"), main.findReferenceAt(script.indexOf("Helper"))?.resolve())
+      assertEquals(file("overrides/Helper.cmake"), main.findReferenceAt(script.lastIndexOf("Helper"))?.resolve())
+      val child = file("sub dir/CMakeLists.txt")
+      assertEquals(child, main.findReferenceAt(script.indexOf("sub dir"))?.resolve())
+      assertEquals(file("overrides/Helper.cmake"), child.findReferenceAt(child.text.indexOf("Helper"))?.resolve())
+      for (word in listOf("OPTIONAL", "output", "ignored", "fake")) assertNull(word, main.findReferenceAt(script.indexOf(word)))
+      assertEquals(file("modules/Helper.cmake"), config.findReferenceAt(included.indexOf("Helper"))?.resolve())
+      assertEquals(file("Helper.cmake"), config.findReferenceAt(included.lastIndexOf("Helper.cmake"))?.resolve())
+      assertEquals(file("modules/Helper.cmake"), config.findReferenceAt(included.lastIndexOf("Helper"))?.resolve())
+      assertEquals(file("other file.cmake"), config.findReferenceAt(included.indexOf("other"))?.resolve())
+    }
+  }
+
   fun testCMakeEditingBeforeSync() {
     TestApplicationManager.getInstance()
     val scheme = EditorColorsManager.getInstance().globalScheme
