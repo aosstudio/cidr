@@ -11,6 +11,7 @@
   <depends>com.intellij.modules.lsp</depends>
   <depends>org.jetbrains.android</depends>
   <depends>com.intellij.java</depends>
+  <depends>org.jetbrains.kotlin</depends>
   <depends>com.intellij.gradle</depends>
   <depends optional="true" config-file="textmate.xml">org.jetbrains.plugins.textmate</depends>
   <extensionPoints>
@@ -37,6 +38,18 @@
               fieldName="INSTANCE" extensions="c;cc;cpp;cxx;c++;h;hh;hpp;hxx;h++;inl;ipp;tpp;m;mm"/>
     <fileIconProvider implementation="com.jetbrains.cidr.lang.OCFileIconProvider"/>
     <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
+    <gotoDeclarationHandler implementation="com.jetbrains.cidr.lang.jni.JniNavigation"/>
+    <intentionAction>
+      <className>com.jetbrains.cidr.lang.jni.CreateJniImplementation</className>
+      <category>JNI</category>
+    </intentionAction>
+    <codeInsight.lineMarkerProvider language="JAVA" implementationClass="com.jetbrains.cidr.lang.jni.JniMarkers"/>
+    <codeInsight.lineMarkerProvider language="kotlin" implementationClass="com.jetbrains.cidr.lang.jni.JniMarkers"/>
+    <codeInsight.lineMarkerProvider language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.jni.JniMarkers"/>
+    <useScopeEnlarger implementation="com.jetbrains.cidr.lang.jni.JniUseScope"/>
+    <renamePsiElementProcessor implementation="com.jetbrains.cidr.lang.jni.JniKotlinRename" order="last"/>
+    <referencesSearch implementation="com.jetbrains.cidr.lang.jni.JniUsages"/>
+    <methodReferencesSearch implementation="com.jetbrains.cidr.lang.jni.JniMethodUsages"/>
     <fileType name="CMakeLists.txt" language="CMake" implementationClass="com.jetbrains.cmake.CMakeListsFileType"
               fieldName="INSTANCE" fileNamesCaseInsensitive="CMakeLists.txt" extensions="cmake"/>
     <fileType name="CMakeCache.txt" language="CMakeCache" implementationClass="com.jetbrains.cmake.CMakeCacheFileType"
