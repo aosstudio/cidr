@@ -11,12 +11,12 @@ import com.intellij.psi.PsiReferenceBase
 import com.intellij.psi.TokenType
 
 internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
-  private val command
+  val command
     get() = node.firstChildNode.text.lowercase()
 
   override fun getReference(): PsiReference? {
     val name = command
-    if (name != "include" && name != "add_subdirectory") return null
+    if (node.elementType != COMMAND || (name != "include" && name != "add_subdirectory")) return null
     val argument = arguments().firstOrNull() ?: return null
     if (argument.range.isEmpty) return null
     return object : PsiReferenceBase<CMakeCommand>(this, argument.range, true) {
@@ -35,14 +35,15 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
   }
 
   // The lexer keeps spaces inside quotes, bracket arguments and escapes in a single token.
-  private fun arguments(): Sequence<Argument> = sequence {
+  fun arguments(): Sequence<Argument> = sequence {
     val open = node.findChildByType(punctuation.getValue('(')) ?: return@sequence
     var start = -1
+    val close = if (node.elementType == COMMAND) node.lastChildNode else null
     var token = open.treeNext
-    while (token != null) {
-      if (token == node.lastChildNode || token.elementType == TokenType.WHITE_SPACE || token.elementType == COMMENT) {
+    while (true) {
+      if (token == close || token == null || token.elementType == TokenType.WHITE_SPACE || token.elementType == COMMENT) {
         if (start >= 0) {
-          val end = token.startOffsetInParent
+          val end = token?.startOffsetInParent ?: textLength
           val raw = node.chars.subSequence(start, end).toString()
           val bracket = bracketStart.find(raw)?.value?.length ?: 0
           val trim = if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) 1 else bracket
@@ -51,11 +52,14 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
           start = -1
         }
       } else if (start < 0) start = token.startOffsetInParent
+      if (token == null || token == close) break
       token = token.treeNext
     }
   }
 
-  private fun modulePaths(file: PsiFile, source: VirtualFile): Set<VirtualFile> {
+  fun argumentIndex(offset: Int) = arguments().takeWhile { it.range.endOffset < offset - textOffset }.count()
+
+  fun modulePaths(file: PsiFile, source: VirtualFile): Set<VirtualFile> {
     val paths = linkedSetOf<VirtualFile>()
 
     // Inherit only settings in effect when the parent enters this subdirectory.
@@ -73,11 +77,11 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
 
     inherit(source)
     val root = source.findChild("CMakeLists.txt")
-    if (root != null && root != file.virtualFile) {
+    if (root != null && root != file.originalFile.virtualFile) {
       for (item in manager.findFile(root)?.children.orEmpty().filterIsInstance<CMakeCommand>()) {
         if (item.command == "include") {
           val path = item.arguments().firstOrNull()?.expand(source, source) ?: continue
-          if (source.include(path) { paths } == file.virtualFile) break
+          if (source.include(path) { paths } == file.originalFile.virtualFile) break
         }
         item.updatePaths(paths, source)
       }
@@ -95,7 +99,7 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
     val args = arguments().iterator()
     val operation = if (op == "list" && args.hasNext()) args.next().value else op
     if (!args.hasNext() || args.next().value != "CMAKE_MODULE_PATH") return
-    val directory = containingFile.virtualFile.parent
+    val directory = containingFile.originalFile.virtualFile?.parent ?: return
     val entries = linkedSetOf<VirtualFile>()
     for (arg in args) {
       for (path in arg.expand(directory, source).split(';')) {
@@ -118,14 +122,14 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
 
 private val bracketStart = Regex("""^\[=*\[""")
 
-private data class Argument(val value: String, val range: TextRange, val literal: Boolean) {
+internal data class Argument(val value: String, val range: TextRange, val literal: Boolean) {
   fun expand(directory: VirtualFile, source: VirtualFile): String =
     if (literal) value
     else
       value.replace("\${CMAKE_CURRENT_LIST_DIR}", directory.path).replace("\${CMAKE_CURRENT_SOURCE_DIR}", source.path).replace("\\ ", " ")
 }
 
-private fun VirtualFile.sourceDirectory() = generateSequence(this) { it.parent }.firstOrNull { it.findChild("CMakeLists.txt") != null }
+internal fun VirtualFile.sourceDirectory() = generateSequence(this) { it.parent }.firstOrNull { it.findChild("CMakeLists.txt") != null }
 
 private inline fun VirtualFile.include(path: String, paths: () -> Set<VirtualFile>): VirtualFile? {
   if (path.isEmpty() || '$' in path) return null
@@ -133,7 +137,7 @@ private inline fun VirtualFile.include(path: String, paths: () -> Set<VirtualFil
   return paths().firstNotNullOfOrNull { it.findChild("$path.cmake") } ?: locate(path)
 }
 
-private fun VirtualFile.locate(path: String): VirtualFile? =
+internal fun VirtualFile.locate(path: String): VirtualFile? =
   when {
     path.isEmpty() || '$' in path || path.startsWith("//") -> null
     FileUtil.isAbsolute(path) -> fileSystem.findFileByPath(path)

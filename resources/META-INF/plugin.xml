@@ -48,6 +48,10 @@
     <lang.braceMatcher language="CMake" implementationClass="com.jetbrains.cmake.CMakeBraceMatcher"/>
     <lang.foldingBuilder language="CMake" implementationClass="com.jetbrains.cmake.CMakeFoldingBuilder"/>
     <lang.syntaxHighlighterFactory language="CMake" implementationClass="com.jetbrains.cmake.CMakeHighlighterFactory"/>
+    <completion.contributor language="CMake" implementationClass="com.jetbrains.cmake.CMakeCompletion"/>
+    <codeInsight.parameterInfo language="CMake" implementationClass="com.jetbrains.cmake.CMakeParameterInfo"/>
+    <platform.backend.documentation.targetProvider implementation="com.jetbrains.cmake.CMakeDocumentation"/>
+    <platform.backend.documentation.lookupElementTargetProvider implementation="com.jetbrains.cmake.CMakeDocumentation"/>
     <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
   </extensions>
   <projectListeners>

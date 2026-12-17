@@ -1,6 +1,5 @@
 package com.jetbrains.cmake
 
-import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.*
 import com.intellij.lexer.EmptyLexer
@@ -13,6 +12,7 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 internal val COMMAND = IElementType("COMMAND", CMakeLanguage)
+private val INCOMPLETE_COMMAND = IElementType("INCOMPLETE_COMMAND", CMakeLanguage)
 private val WORD = IElementType("WORD", CMakeLanguage)
 internal val COMMENT = IElementType("COMMENT", CMakeLanguage)
 private val LITERAL = IElementType("LITERAL", CMakeLanguage)
@@ -87,7 +87,7 @@ internal open class CMakeCacheParserDefinition(private val language: Language = 
       override fun getFileType() = provider.fileType
     }
 
-  override fun createElement(node: ASTNode) = if (node.elementType == COMMAND) CMakeCommand(node) else ASTWrapperPsiElement(node)
+  override fun createElement(node: ASTNode) = CMakeCommand(node)
 
   override fun getCommentTokens(): TokenSet = TokenSet.EMPTY
 
@@ -127,6 +127,6 @@ internal class CMakeParserDefinition : CMakeCacheParserDefinition(CMakeLanguage)
       }
       builder.advanceLexer()
     } while (depth > 0 && !builder.eof())
-    if (depth == 0) command.done(COMMAND) else command.drop()
+    command.done(if (depth == 0) COMMAND else INCOMPLETE_COMMAND)
   }
 }

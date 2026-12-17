@@ -8,6 +8,20 @@ Use **Comment with Line Comment** in `CMakeLists.txt`, `*.cmake` and `CMakeCache
 
 In `CMakeLists.txt` and `*.cmake` scripts, use **Comment with Block Comment** to wrap just the selected text in `#[[` and `]]`. Scripts also support bracket matching and folding for multiline commands, conditionals, loops, functions, macros and `block()` sections.
 
+## Completion and help
+
+In a CMake script, choose **Code → Code Completion → Basic** to see suggestions at the caret. This also works if your input method uses Ctrl+Space. The following shortcuts use the default Linux keymap.
+
+| Action | Shortcut | Example |
+| --- | --- | --- |
+| Basic Completion | Ctrl+Space | Type `target_link_` to see matching commands. Inside `include()`, choose a module or file. After the target name in `target_link_libraries()`, choose a library or a keyword such as `PRIVATE`. |
+| Parameter Info | Ctrl+P | Place the caret inside a command's parentheses to see signature variants and the current argument. |
+| Quick Documentation | Ctrl+Q | Place the caret on a built-in command, variable or module name to read its description. |
+
+Completion includes earlier declarations in the current script, such as variables in `${…}`, functions, macros and targets. Project modules come from the same search paths used for navigation. For example, a module named `FindExample.cmake` contributes `FindExample` to `include()` and `Example` to `find_package()`.
+
+The editor uses an offline reference adapted from the CMake 3.31.6 help files under the [BSD 3-Clause license](../resources/cmake/Copyright.txt). Suggestions and signature summaries may differ from the CMake version selected by your project.
+
 ## File navigation
 
 Place the caret on the first argument of `include()` or `add_subdirectory()` and use **Go to Declaration**. You can also Ctrl+click the argument on Linux and Windows or Command+click it on macOS.
