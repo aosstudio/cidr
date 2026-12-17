@@ -8,6 +8,27 @@ Use **Comment with Line Comment** in `CMakeLists.txt`, `*.cmake` and `CMakeCache
 
 In `CMakeLists.txt` and `*.cmake` scripts, use **Comment with Block Comment** to wrap just the selected text in `#[[` and `]]`. Scripts also support bracket matching and folding for multiline commands, conditionals, loops, functions, macros and `block()` sections.
 
+## Creating scripts
+
+In the Project view, right-click a directory and choose **New → CMakeLists.txt**. If the file already exists, Studio opens it without replacing its contents.
+
+At the start of a command, type a live template abbreviation and press Tab to expand it. Press Tab again to move between fields.
+
+| Abbreviation | Template |
+| --- | --- |
+| `cmproject` | Minimum CMake version and project name |
+| `cmlib` | Shared library and source files |
+| `cmfunc` | Function definition |
+| `cmif` | Conditional block |
+
+## Formatting and inspections
+
+Choose **Code → Reformat Code** to format a script or selection. The default KDE shortcut is Alt+Shift+L. Configure tabs, indentation and continuation indentation under **Settings → Editor → Code Style → CMake**. The formatter preserves whitespace inside quoted and bracket arguments.
+
+Studio reports incomplete commands and unclosed blocks. Under **Settings → Editor → Inspections → CMake**, you can configure warnings for deprecated commands, variable references and mismatched closing arguments. For example, place the caret on `OFF` in `endif(OFF)` following `if(ON)`, press Alt+Enter and choose **Remove mismatched block arguments**.
+
+Variable checks report unclosed references and possible case mistakes such as `${prefix}` after `set(PREFIX path)`. A name supplied by Gradle or a toolchain may have no declaration in the script.
+
 ## Completion and help
 
 In a CMake script, choose **Code → Code Completion → Basic** to see suggestions at the caret. This also works if your input method uses Ctrl+Space. The following shortcuts use the default Linux keymap.
@@ -52,3 +73,9 @@ The editor breadcrumbs show the enclosing blocks. Click a breadcrumb to jump to 
 Navigation follows the same paths as file navigation. An included script shares the caller's variables. A subdirectory inherits variables from its parent and can shadow them. Function and macro names are case-insensitive. Variable and target names are case-sensitive.
 
 The editor reads declarations in source order without running the build. It visits each script once, using the first reachable inclusion. Results can differ from the configured build for conditional definitions, repeated includes, generated names and assignments that depend on invoking a function or macro.
+
+## Refactoring
+
+- Place the caret on a function, macro, variable or target and choose **Refactor → Rename** (Shift+F6). Check the preview for dynamically constructed names or paths.
+- Use **Safe Delete** (Alt+Delete on KDE) on a declaration to check references before removing it. Deleting a function or macro removes its entire block.
+- To move a source file, use **Refactor → Move** with reference search enabled. Studio updates direct source paths in `add_library()`, `add_executable()` and `target_sources()`, as well as existing C/C++ files in `set()`, `list(APPEND …)` and `list(PREPEND …)`. Paths starting with `${CMAKE_CURRENT_LIST_DIR}/` or `${CMAKE_CURRENT_SOURCE_DIR}/` are supported. Review paths built from other variables or generator expressions manually.

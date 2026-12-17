@@ -125,10 +125,19 @@ internal class CMakeParserDefinition : CMakeCacheParserDefinition(CMakeLanguage)
     val stack = ArrayDeque<Pair<String, PsiBuilder.Marker>>()
     while (!builder.eof()) {
       if (builder.tokenType != WORD || builder.lookAhead(1) != punctuation['(']) {
+        val unexpected = builder.mark()
         builder.advanceLexer()
+        unexpected.error("Expected a CMake command followed by '('")
         continue
       }
       val name = builder.tokenText!!.lowercase()
+      val expected =
+        when (name) {
+          "else",
+          "elseif" -> "if"
+          else -> name.removePrefix("end").takeIf { name.startsWith("end") && it in blocks }
+        }
+      if (expected != null && stack.lastOrNull()?.first != expected) builder.error("Unexpected $name()")
       if (name in blocks) stack.addLast(name to builder.mark())
       val command = builder.mark()
       builder.advanceLexer()
@@ -146,6 +155,7 @@ internal class CMakeParserDefinition : CMakeCacheParserDefinition(CMakeLanguage)
         }
         builder.advanceLexer()
       }
+      if (depth > 0) builder.error("Expected ')' to close $name()")
       command.done(if (depth == 0) COMMAND else INCOMPLETE_COMMAND)
       if (name.startsWith("end") && stack.lastOrNull()?.first == name.substring(3)) stack.removeLast().second.done(BLOCK)
     }
