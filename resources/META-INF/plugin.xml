@@ -47,7 +47,21 @@
     <lang.commenter language="CMakeCache" implementationClass="com.jetbrains.cmake.CMakeCacheCommenter"/>
     <lang.braceMatcher language="CMake" implementationClass="com.jetbrains.cmake.CMakeBraceMatcher"/>
     <lang.foldingBuilder language="CMake" implementationClass="com.jetbrains.cmake.CMakeFoldingBuilder"/>
+    <lang.formatter language="CMake" implementationClass="com.jetbrains.cmake.CMakeFormatting"/>
+    <annotator language="CMake" implementationClass="com.jetbrains.cmake.CMakeBlockAnnotator"/>
+    <liveTemplateContext contextId="CMAKE" implementation="com.jetbrains.cmake.CMakeTemplateContext"/>
+    <defaultLiveTemplates file="liveTemplates/CMake.xml"/>
+    <localInspection language="CMake" shortName="CMakeVariable" groupName="CMake" displayName="Variable reference problems"
+                     enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cmake.CMakeVariableInspection"/>
+    <localInspection language="CMake" shortName="CMakeDeprecatedCommand" groupName="CMake" displayName="Deprecated command"
+                     enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cmake.CMakeDeprecatedCommandInspection"/>
+    <localInspection language="CMake" shortName="CMakeBlockArguments" groupName="CMake" displayName="Mismatched block arguments"
+                     enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cmake.CMakeBlockArgumentsInspection"/>
+    <langCodeStyleSettingsProvider implementation="com.jetbrains.cmake.CMakeCodeStyle"/>
     <lang.findUsagesProvider language="CMake" implementationClass="com.jetbrains.cmake.CMakeFindUsages"/>
+    <lang.refactoringSupport language="CMake" implementationClass="com.jetbrains.cmake.CMakeRefactoring"/>
+    <renameInputValidator implementation="com.jetbrains.cmake.CMakeRenameValidator"/>
+    <lang.elementManipulator forClass="com.jetbrains.cmake.CMakeCommand" implementationClass="com.jetbrains.cmake.CMakeManipulator"/>
     <referencesSearch implementation="com.jetbrains.cmake.CMakeReferencesSearch"/>
     <lang.psiStructureViewFactory language="CMake" implementationClass="com.jetbrains.cmake.CMakeStructure"/>
     <breadcrumbsInfoProvider implementation="com.jetbrains.cmake.CMakeBreadcrumbs"/>
@@ -58,6 +72,11 @@
     <platform.backend.documentation.lookupElementTargetProvider implementation="com.jetbrains.cmake.CMakeDocumentation"/>
     <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
   </extensions>
+  <actions>
+    <action id="CMake.NewCMakeLists" class="com.jetbrains.cmake.NewCMakeLists" text="CMakeLists.txt">
+      <add-to-group group-id="NewGroup" anchor="after" relative-to-action="NewFromTemplate"/>
+    </action>
+  </actions>
   <projectListeners>
     <listener class="com.android.tools.ndk.NativeWorkspace"
               topic="com.android.tools.idea.gradle.project.sync.GradleSyncListenerWithRoot"/>

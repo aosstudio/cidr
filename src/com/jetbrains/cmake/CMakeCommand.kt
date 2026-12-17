@@ -15,7 +15,7 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
     get() = node.firstChildNode.text.lowercase()
 
   override fun getReferences(): Array<PsiReference> =
-    (listOfNotNull(pathReference()) + containingFile.symbols.references[this].orEmpty()).toTypedArray()
+    (listOfNotNull(pathReference()) + sourceReferences() + containingFile.symbols.references[this].orEmpty()).toTypedArray()
 
   override fun getReference() = references.singleOrNull()
 
@@ -53,7 +53,7 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
           val bracket = bracketStart.find(raw)?.value?.length ?: 0
           val trim = if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) 1 else bracket
           if (trim * 2 > raw.length) return@sequence
-          yield(Argument(raw.substring(trim, raw.length - trim), TextRange(start + trim, end - trim), bracket > 0))
+          yield(Argument(raw.substring(trim, raw.length - trim), TextRange(start + trim, end - trim), bracket > 0, TextRange(start, end)))
           start = -1
         }
       } else if (start < 0) start = token.startOffsetInParent
@@ -127,7 +127,7 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
 
 private val bracketStart = Regex("""^\[=*\[""")
 
-internal data class Argument(val value: String, val range: TextRange, val literal: Boolean) {
+internal data class Argument(val value: String, val range: TextRange, val literal: Boolean, val rawRange: TextRange) {
   fun expand(directory: VirtualFile, source: VirtualFile): String =
     if (literal) value
     else

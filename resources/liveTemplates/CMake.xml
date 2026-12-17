@@ -1,0 +1,20 @@
+<templateSet group="CMake">
+  <template name="cmproject" value="cmake_minimum_required(VERSION $VERSION$)&#10;project($NAME$)&#10;&#10;$END$" description="CMake project" toReformat="true">
+    <variable name="VERSION" expression="" defaultValue="&quot;3.22.1&quot;" alwaysStopAt="true"/>
+    <variable name="NAME" expression="" defaultValue="&quot;app&quot;" alwaysStopAt="true"/>
+    <context><option name="CMAKE" value="true"/></context>
+  </template>
+  <template name="cmlib" value="add_library($NAME$ SHARED $SOURCES$)$END$" description="Shared library" toReformat="true">
+    <variable name="NAME" expression="" defaultValue="&quot;native-lib&quot;" alwaysStopAt="true"/>
+    <variable name="SOURCES" expression="" defaultValue="&quot;native-lib.cpp&quot;" alwaysStopAt="true"/>
+    <context><option name="CMAKE" value="true"/></context>
+  </template>
+  <template name="cmif" value="if($CONDITION$)&#10;    $END$&#10;endif()" description="Conditional block" toReformat="true">
+    <variable name="CONDITION" expression="" defaultValue="&quot;ON&quot;" alwaysStopAt="true"/>
+    <context><option name="CMAKE" value="true"/></context>
+  </template>
+  <template name="cmfunc" value="function($NAME$)&#10;    $END$&#10;endfunction()" description="CMake function" toReformat="true">
+    <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true"/>
+    <context><option name="CMAKE" value="true"/></context>
+  </template>
+</templateSet>

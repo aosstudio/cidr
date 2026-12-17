@@ -19,6 +19,9 @@ import com.intellij.util.Processor
 internal class CMakeBlock(node: ASTNode) : ASTWrapperPsiElement(node) {
   val opening
     get() = firstChild as CMakeCommand
+
+  val closing
+    get() = (lastChild as? CMakeCommand)?.takeIf { it.command == "end" + opening.command && it.node.elementType == COMMAND }
 }
 
 internal val PsiElement.commands: Sequence<CMakeCommand>
@@ -39,7 +42,24 @@ internal class CMakeSymbol(node: ASTNode) : ASTWrapperPsiElement(node), PsiNameI
 
   override fun getTextOffset() = nameIdentifier.textOffset
 
-  override fun setName(name: String): PsiElement = throw IncorrectOperationException()
+  override fun setName(name: String): PsiElement {
+    val value = if (text.startsWith('"')) "\"$name\"" else name
+    return replace(parseCommand("set($value)").children.single())
+  }
+
+  // A missing endfunction() can make the rest of the file look like a function body.
+  val declarationToDelete: PsiElement?
+    get() {
+      val call = parent as CMakeCommand
+      if (call.node.elementType != COMMAND || kind == "parameter" || call.command == "foreach") return null
+      if (kind != "function" && kind != "macro") return call
+      return (call.parent as? CMakeBlock)?.takeIf { it.closing != null }
+    }
+
+  override fun delete() {
+    val declaration = declarationToDelete ?: throw IncorrectOperationException("Cannot delete this CMake declaration")
+    declaration.delete()
+  }
 
   val kind
     get() =
@@ -90,6 +110,7 @@ private class Bindings(source: Bindings? = null, val parent: Bindings? = source)
 internal class CMakeSymbols(root: PsiFile) {
   val files = mutableSetOf<PsiFile>()
   val references = mutableMapOf<CMakeCommand, MutableList<PsiReference>>()
+  val caseMismatches = mutableMapOf<CMakeCommand, MutableMap<TextRange, String>>()
   private val commands = mutableMapOf<String, CMakeSymbol>()
   private val targets = mutableMapOf<String, CMakeSymbol>()
   private val links = mutableListOf<Pair<CMakeCommand, Argument>>()
@@ -147,6 +168,11 @@ internal class CMakeSymbols(root: PsiFile) {
     val name = call.command
     val args = call.arguments().toList()
     bind(call, TextRange.from(0, call.firstChild.textLength), commands[name])
+    if (name == "endfunction" || name == "endmacro" || name == "endforeach") {
+      val symbol = (call.parent as? CMakeBlock)?.opening?.children?.firstOrNull() as? CMakeSymbol
+      val arg = args.singleOrNull()
+      if (symbol != null && arg != null && symbol.name == arg.value) bind(call, arg.range, symbol)
+    }
     val values = args.map { it.value }
     val condition = name == "if" || name == "elseif" || name == "while"
     val targetEnd =
@@ -177,7 +203,13 @@ internal class CMakeSymbols(root: PsiFile) {
       if (!arg.literal) {
         for (match in expansion.findAll(arg.value)) {
           val key = match.groups[1] ?: continue
-          bind(call, TextRange.from(arg.range.startOffset + key.range.first, key.value.length), scope.variables[key.value])
+          val range = TextRange.from(arg.range.startOffset + key.range.first, key.value.length)
+          val declaration = scope.variables[key.value]
+          bind(call, range, declaration)
+          if (declaration == null && key.value !in CMakeHelp.variables) {
+            val other = scope.variables.keys.singleOrNull { it.equals(key.value, ignoreCase = true) }
+            if (other != null) caseMismatches.getOrPut(call) { mutableMapOf() }[range] = other
+          }
         }
       }
       val previous = values.getOrNull(index - 1)

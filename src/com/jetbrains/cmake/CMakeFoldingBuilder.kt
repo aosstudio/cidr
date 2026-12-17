@@ -22,9 +22,7 @@ internal class CMakeFoldingBuilder : FoldingBuilderEx(), DumbAware {
       val open = node.findChildByType(punctuation.getValue('(')) ?: continue
       fold(open, open.textRange.endOffset, node.textRange.endOffset - 1)
       val block = call.parent as? CMakeBlock ?: continue
-      if (call == block.firstChild && block.lastChild != call && (block.lastChild as? CMakeCommand)?.command == "end" + call.command) {
-        fold(node, node.textRange.endOffset, block.lastChild.textOffset)
-      }
+      if (call == block.opening) block.closing?.let { fold(node, node.textRange.endOffset, it.textOffset) }
     }
     return folds.toTypedArray()
   }
