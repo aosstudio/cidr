@@ -8,27 +8,22 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 
-private val blocks = setOf("if", "foreach", "while", "function", "macro", "block")
-
 internal class CMakeFoldingBuilder : FoldingBuilderEx(), DumbAware {
   override fun buildFoldRegions(root: PsiElement, document: Document, quick: Boolean): Array<FoldingDescriptor> {
     val folds = mutableListOf<FoldingDescriptor>()
-    val stack = ArrayDeque<Pair<String, ASTNode>>()
     fun fold(node: ASTNode, start: Int, end: Int) {
       if (document.getLineNumber(end) > document.getLineNumber(start) + 1) {
         folds.add(FoldingDescriptor(node, TextRange(start, end)))
       }
     }
-    for (node in root.node.getChildren(null)) {
+    for (call in root.commands) {
+      val node = call.node
       if (node.elementType != COMMAND) continue
-      val name = node.firstChildNode.text.lowercase()
       val open = node.findChildByType(punctuation.getValue('(')) ?: continue
       fold(open, open.textRange.endOffset, node.textRange.endOffset - 1)
-      if (name in blocks) {
-        stack.addLast(name to node)
-      } else if (name.startsWith("end") && stack.lastOrNull()?.first == name.substring(3)) {
-        val start = stack.removeLast().second
-        fold(start, start.textRange.endOffset, node.startOffset)
+      val block = call.parent as? CMakeBlock ?: continue
+      if (call == block.firstChild && block.lastChild != call && (block.lastChild as? CMakeCommand)?.command == "end" + call.command) {
+        fold(node, node.textRange.endOffset, block.lastChild.textOffset)
       }
     }
     return folds.toTypedArray()

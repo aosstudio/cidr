@@ -7,7 +7,7 @@ internal class CMakeParameterInfo : ParameterInfoHandler<CMakeCommand, String>, 
   private fun callAt(context: ParameterInfoContext): CMakeCommand? {
     val offset = context.offset
     if (offset == 0) return null
-    val call = context.file.findElementAt(offset - 1)?.parent as? CMakeCommand ?: return null
+    val call = context.file.findElementAt(offset - 1)?.enclosingCommand ?: return null
     val open = call.node.findChildByType(punctuation.getValue('(')) ?: return null
     if (offset <= open.startOffset || (call.node.elementType == COMMAND && offset >= call.textRange.endOffset)) return null
     return call

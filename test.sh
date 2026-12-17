@@ -33,4 +33,4 @@ HOME="$work/home" TMPDIR="$work/tmp" "$jdk/bin/java" "${launch[@]//\$IDE_HOME/$s
     -Didea.config.path="$work/config" -Didea.system.path="$work/system" -Didea.plugins.path="$work/plugins" \
     -Dplugin.path="$paths" -Didea.load.plugins.id=com.android.tools.ndk,org.jetbrains.plugins.textmate \
     -cp "$work:$boot_classpath:$studio/lib/testFramework.jar" org.junit.runner.JUnitCore \
-    org.aosstudio.test.HighlightingTest org.aosstudio.test.CMakeCompletionTest
+    org.aosstudio.test.HighlightingTest org.aosstudio.test.CMakeCompletionTest org.aosstudio.test.CMakeSymbolsTest

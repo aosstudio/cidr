@@ -36,3 +36,19 @@ Place the caret on the first argument of `include()` or `add_subdirectory()` and
 The editor resolves relative paths from the source directory. For an included script, it uses the nearest enclosing directory that contains a `CMakeLists.txt`. This can differ from the actual caller's directory when several projects share a script.
 
 Navigation reads `CMAKE_MODULE_PATH` entries from `set()`, `unset()`, `list(APPEND …)` and `list(PREPEND …)`. It does not run CMake, evaluate arbitrary variables or conditions, or search the SDK's built-in modules.
+
+## Symbol navigation
+
+Use these actions in `CMakeLists.txt` and `*.cmake` files. Studio selects a default keymap based on your desktop environment. Check **Settings → Keymap** for the active shortcuts.
+
+| Action | KDE | XWin | Example |
+| --- | --- | --- | --- |
+| Go to Declaration | Ctrl+B or Ctrl+click | Ctrl+B or Ctrl+click | Follow a function or macro call, a variable in `${NAME}`, or a target in `target_link_libraries()` to its declaration. |
+| Find Usages | Alt+Shift+7 | Alt+F7 | Place the caret on a declared name to find references across included scripts and subdirectories. |
+| File Structure | Ctrl+0 | Ctrl+F12 | Browse declarations nested under functions, macros, loops and conditionals. |
+
+The editor breadcrumbs show the enclosing blocks. Click a breadcrumb to jump to the start of that block.
+
+Navigation follows the same paths as file navigation. An included script shares the caller's variables. A subdirectory inherits variables from its parent and can shadow them. Function and macro names are case-insensitive. Variable and target names are case-sensitive.
+
+The editor reads declarations in source order without running the build. It visits each script once, using the first reachable inclusion. Results can differ from the configured build for conditional definitions, repeated includes, generated names and assignments that depend on invoking a function or macro.
