@@ -15,7 +15,7 @@ for test in NativeContracts CompilerProbeTest; do
     echo "$test passed"
 done
 
-# Exercise the packaged plugin through the platform's editor factory, without a project or language server.
+# Exercise the packaged plugin in the platform's headless editor and a light project.
 mkdir -p "$work"/{home,tmp,plugins/android-ndk/lib}
 cp out/android-ndk.jar "$work/plugins/android-ndk/lib/"
 mapfile -t launch <"$studio/bin/aosstudio-jvm-args.txt"
@@ -32,4 +32,5 @@ HOME="$work/home" TMPDIR="$work/tmp" "$jdk/bin/java" "${launch[@]//\$IDE_HOME/$s
     -Duser.home="$work/home" -Djava.io.tmpdir="$work/tmp" -Didea.log.path="$work/log" \
     -Didea.config.path="$work/config" -Didea.system.path="$work/system" -Didea.plugins.path="$work/plugins" \
     -Dplugin.path="$paths" -Didea.load.plugins.id=com.android.tools.ndk,org.jetbrains.plugins.textmate \
-    -cp "$work:$boot_classpath:$studio/lib/testFramework.jar" junit.textui.TestRunner org.aosstudio.test.HighlightingTest
+    -cp "$work:$boot_classpath:$studio/lib/testFramework.jar" org.junit.runner.JUnitCore \
+    org.aosstudio.test.HighlightingTest org.aosstudio.test.CMakeCompletionTest
