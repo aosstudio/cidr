@@ -1,6 +1,6 @@
 # AOSStudio CIDR
 
-AOSStudio CIDR supports [CMake editing and navigation](docs/cmake.md), C/C++ editing with clangd and native debugging with LLDB. Developers can debug Java and C++ in the same session. The plugin supports Gradle projects using CMake or ndk-build and accepts C/C++ configurations from Bazel for Android Studio (ASwB) query sync.
+AOSStudio CIDR supports [CMake editing and navigation](docs/cmake.md), C/C++ editing with clangd, [JNI navigation and refactoring](docs/jni.md) and native debugging with LLDB. Developers can debug Java and C++ in the same session. The plugin supports Gradle projects using CMake or ndk-build and accepts C/C++ configurations from Bazel for Android Studio (ASwB) query sync.
 
 ## Compatibility
 

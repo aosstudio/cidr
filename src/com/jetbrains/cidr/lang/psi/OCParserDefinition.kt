@@ -8,6 +8,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.*
 import com.intellij.psi.tree.*
 import com.jetbrains.cidr.lang.OCLanguage
+import com.jetbrains.cidr.lang.jni.JniExport
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
@@ -22,16 +23,17 @@ class OCParserDefinition : ParserDefinition {
 
   override fun getStringLiteralElements(): TokenSet = TokenSet.EMPTY
 
-  override fun createElement(node: ASTNode): PsiElement = Directive(node)
+  override fun createElement(node: ASTNode): PsiElement = if (node.elementType == EXPORT) JniExport(node) else Directive(node)
 
   override fun createLexer(project: Project?): Lexer = SourceLexer()
 
   override fun createParser(project: Project?) = PsiParser { type, builder ->
     val root = builder.mark()
     while (!builder.eof()) {
-      val directive = if (builder.tokenType == DIRECTIVE) builder.mark() else null
+      val token = builder.tokenType
+      val marker = if (token == DIRECTIVE || token == EXPORT) builder.mark() else null
       builder.advanceLexer()
-      directive?.done(DIRECTIVE)
+      if (marker != null) marker.done(token!!)
     }
     root.done(type)
     builder.treeBuilt
@@ -68,6 +70,7 @@ class OCParserDefinition : ParserDefinition {
           matcher.start(1) >= 0 -> TokenType.WHITE_SPACE
           matcher.start(2) >= 0 -> COMMENT
           matcher.start(3) >= 0 -> DIRECTIVE
+          matcher.start(4) >= 0 -> EXPORT
           else -> TEXT
         }
     }
@@ -88,11 +91,14 @@ class OCParserDefinition : ParserDefinition {
   private companion object {
     val FILE = IFileElementType(OCLanguage)
     val DIRECTIVE = IElementType("DIRECTIVE", OCLanguage)
+    val EXPORT = IElementType("JNI_EXPORT", OCLanguage)
     val COMMENT = IElementType("COMMENT", OCLanguage)
     val TEXT = IElementType("TEXT", OCLanguage)
     val TOKENS =
       Pattern.compile(
-        """(\s+)|(//[^\n]*|/\*[\s\S]*?(?:\*/|\z))|(#[^\n]*)|"(?:[^"\\\n]++|\\.)*+"?|[^/"#\s]++|.""",
+        """(\s+)|(//[^\n]*|/\*[\s\S]*?(?:\*/|\z))|(#[^\n]*)|""" +
+          """(Java_\w++)(?=\s*\(\s*JNIEnv\s*\*[^();{}]*\)\s*(?:noexcept\s*)?\{)|""" +
+          """R"([^\s()\\]{0,16})\([\s\S]*?\)\5"|"(?:[^"\\\n]++|\\.)*+"?|[^/"#*\s]++|.""",
       )
   }
 }
