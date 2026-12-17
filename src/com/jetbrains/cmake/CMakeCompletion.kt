@@ -18,7 +18,7 @@ internal class CMakeCompletion : CompletionContributor(), DumbAware {
     if (position.node.elementType == COMMENT) return
     val file = position.containingFile
     val offset = parameters.offset
-    val call = position.parent as? CMakeCommand
+    val call = position.enclosingCommand
     val seen = mutableSetOf<String>()
     var matches = result
     fun suggest(name: String, kind: String, help: HelpEntry? = null, command: Boolean = false) {
@@ -29,9 +29,9 @@ internal class CMakeCompletion : CompletionContributor(), DumbAware {
       matches.addElement(item)
     }
     fun declared(kind: String, vararg names: String) {
-      for (item in file.children) {
+      for (item in file.commands) {
         if (item == call || item.textOffset >= offset) break
-        if (item !is CMakeCommand || item.command !in names) continue
+        if (item.command !in names) continue
         val name = item.arguments().firstOrNull()?.value ?: continue
         if ('$' !in name) suggest(name, kind, command = kind == "function")
       }

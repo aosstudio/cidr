@@ -12,6 +12,8 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 internal val COMMAND = IElementType("COMMAND", CMakeLanguage)
+private val SYMBOL = IElementType("SYMBOL", CMakeLanguage)
+private val BLOCK = IElementType("BLOCK", CMakeLanguage)
 private val INCOMPLETE_COMMAND = IElementType("INCOMPLETE_COMMAND", CMakeLanguage)
 private val WORD = IElementType("WORD", CMakeLanguage)
 internal val COMMENT = IElementType("COMMENT", CMakeLanguage)
@@ -87,7 +89,12 @@ internal open class CMakeCacheParserDefinition(private val language: Language = 
       override fun getFileType() = provider.fileType
     }
 
-  override fun createElement(node: ASTNode) = CMakeCommand(node)
+  override fun createElement(node: ASTNode): PsiElement =
+    when (node.elementType) {
+      SYMBOL -> CMakeSymbol(node)
+      BLOCK -> CMakeBlock(node)
+      else -> CMakeCommand(node)
+    }
 
   override fun getCommentTokens(): TokenSet = TokenSet.EMPTY
 
@@ -97,12 +104,14 @@ internal open class CMakeCacheParserDefinition(private val language: Language = 
 
   override fun createParser(project: Project?) = PsiParser { type, builder ->
     val root = builder.mark()
-    while (!builder.eof()) parseItem(builder)
+    parseItems(builder)
     root.done(type)
     builder.treeBuilt
   }
 
-  protected open fun parseItem(builder: PsiBuilder) = builder.advanceLexer()
+  protected open fun parseItems(builder: PsiBuilder) {
+    while (!builder.eof()) builder.advanceLexer()
+  }
 }
 
 internal class CMakeParserDefinition : CMakeCacheParserDefinition(CMakeLanguage) {
@@ -112,21 +121,46 @@ internal class CMakeParserDefinition : CMakeCacheParserDefinition(CMakeLanguage)
 
   override fun createLexer(project: Project?) = CMakeLexer()
 
-  override fun parseItem(builder: PsiBuilder) {
-    if (builder.tokenType != WORD || builder.lookAhead(1) != punctuation['(']) {
-      builder.advanceLexer()
-      return
-    }
-    val command = builder.mark()
-    builder.advanceLexer()
-    var depth = 0
-    do {
-      when (builder.tokenType) {
-        punctuation['('] -> depth++
-        punctuation[')'] -> depth--
+  override fun parseItems(builder: PsiBuilder) {
+    val stack = ArrayDeque<Pair<String, PsiBuilder.Marker>>()
+    while (!builder.eof()) {
+      if (builder.tokenType != WORD || builder.lookAhead(1) != punctuation['(']) {
+        builder.advanceLexer()
+        continue
       }
+      val name = builder.tokenText!!.lowercase()
+      if (name in blocks) stack.addLast(name to builder.mark())
+      val command = builder.mark()
       builder.advanceLexer()
-    } while (depth > 0 && !builder.eof())
-    command.done(if (depth == 0) COMMAND else INCOMPLETE_COMMAND)
+      builder.advanceLexer()
+      if (name in declarations && parseSymbol(builder) && (name == "function" || name == "macro")) {
+        while (parseSymbol(builder)) {
+          /* formal parameters */
+        }
+      }
+      var depth = 1
+      while (depth > 0 && !builder.eof()) {
+        when (builder.tokenType) {
+          punctuation['('] -> depth++
+          punctuation[')'] -> depth--
+        }
+        builder.advanceLexer()
+      }
+      command.done(if (depth == 0) COMMAND else INCOMPLETE_COMMAND)
+      if (name.startsWith("end") && stack.lastOrNull()?.first == name.substring(3)) stack.removeLast().second.done(BLOCK)
+    }
+    while (stack.isNotEmpty()) stack.removeLast().second.done(BLOCK)
+  }
+
+  private fun parseSymbol(builder: PsiBuilder): Boolean {
+    val match = identifier.matchAt(builder.originalText, builder.currentOffset) ?: return false
+    val symbol = builder.mark()
+    while (builder.currentOffset <= match.range.last) builder.advanceLexer()
+    symbol.done(SYMBOL)
+    return true
   }
 }
+
+private val blocks = setOf("if", "foreach", "while", "function", "macro", "block")
+private val declarations = setOf("function", "macro", "foreach", "set", "option", "add_library", "add_executable", "add_custom_target")
+private val identifier = Regex("""(?:"[\w.:+-]+"|[\w.:+-]+)(?=[\s)#]|$)""")

@@ -47,6 +47,10 @@
     <lang.commenter language="CMakeCache" implementationClass="com.jetbrains.cmake.CMakeCacheCommenter"/>
     <lang.braceMatcher language="CMake" implementationClass="com.jetbrains.cmake.CMakeBraceMatcher"/>
     <lang.foldingBuilder language="CMake" implementationClass="com.jetbrains.cmake.CMakeFoldingBuilder"/>
+    <lang.findUsagesProvider language="CMake" implementationClass="com.jetbrains.cmake.CMakeFindUsages"/>
+    <referencesSearch implementation="com.jetbrains.cmake.CMakeReferencesSearch"/>
+    <lang.psiStructureViewFactory language="CMake" implementationClass="com.jetbrains.cmake.CMakeStructure"/>
+    <breadcrumbsInfoProvider implementation="com.jetbrains.cmake.CMakeBreadcrumbs"/>
     <lang.syntaxHighlighterFactory language="CMake" implementationClass="com.jetbrains.cmake.CMakeHighlighterFactory"/>
     <completion.contributor language="CMake" implementationClass="com.jetbrains.cmake.CMakeCompletion"/>
     <codeInsight.parameterInfo language="CMake" implementationClass="com.jetbrains.cmake.CMakeParameterInfo"/>

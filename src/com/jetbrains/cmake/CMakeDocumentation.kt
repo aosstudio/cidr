@@ -53,7 +53,7 @@ internal class CMakeDocumentation : DocumentationTargetProvider, LookupElementDo
     if (file.language != CMakeLanguage) return emptyList()
     val element = file.findElementAt(offset) ?: return emptyList()
     if (element.node.elementType == COMMENT) return emptyList()
-    val call = element.parent as? CMakeCommand
+    val call = element.enclosingCommand
     val word = element.text
     val entry =
       when {

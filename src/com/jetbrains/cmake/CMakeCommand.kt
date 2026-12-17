@@ -14,7 +14,12 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
   val command
     get() = node.firstChildNode.text.lowercase()
 
-  override fun getReference(): PsiReference? {
+  override fun getReferences(): Array<PsiReference> =
+    (listOfNotNull(pathReference()) + containingFile.symbols.references[this].orEmpty()).toTypedArray()
+
+  override fun getReference() = references.singleOrNull()
+
+  fun pathReference(): PsiReference? {
     val name = command
     if (node.elementType != COMMAND || (name != "include" && name != "add_subdirectory")) return null
     val argument = arguments().firstOrNull() ?: return null
@@ -66,7 +71,7 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
     fun inherit(child: VirtualFile) {
       val parent = child.parent?.sourceDirectory() ?: return
       val script = parent.findChild("CMakeLists.txt")?.let(manager::findFile) ?: return
-      val commands = script.children.filterIsInstance<CMakeCommand>()
+      val commands = script.commands.toList()
       val call = commands.indexOfFirst {
         it.command == "add_subdirectory" && it.arguments().firstOrNull()?.let { arg -> parent.locate(arg.expand(parent, parent)) } == child
       }
@@ -78,7 +83,7 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
     inherit(source)
     val root = source.findChild("CMakeLists.txt")
     if (root != null && root != file.originalFile.virtualFile) {
-      for (item in manager.findFile(root)?.children.orEmpty().filterIsInstance<CMakeCommand>()) {
+      for (item in manager.findFile(root)?.commands.orEmpty()) {
         if (item.command == "include") {
           val path = item.arguments().firstOrNull()?.expand(source, source) ?: continue
           if (source.include(path) { paths } == file.originalFile.virtualFile) break
@@ -86,9 +91,9 @@ internal class CMakeCommand(node: ASTNode) : ASTWrapperPsiElement(node) {
         item.updatePaths(paths, source)
       }
     }
-    for (item in file.children) {
+    for (item in file.commands) {
       if (item == this) break
-      if (item is CMakeCommand) item.updatePaths(paths, source)
+      item.updatePaths(paths, source)
     }
     return paths
   }
