@@ -5,7 +5,7 @@
   <name>AOSStudio CIDR</name>
   <version>0.1.0</version>
   <vendor>AOSStudio</vendor>
-  <description>Android Gradle native workspaces, C/C++ editing with clangd and native debugging with LLDB.</description>
+  <description>Android Gradle native workspaces, CMake editing, C/C++ editing with clangd and native debugging with LLDB.</description>
   <idea-version since-build="262" until-build="262.*"/>
   <depends>com.intellij.modules.platform</depends>
   <depends>com.intellij.modules.lsp</depends>
@@ -37,6 +37,17 @@
               fieldName="INSTANCE" extensions="c;cc;cpp;cxx;c++;h;hh;hpp;hxx;h++;inl;ipp;tpp;m;mm"/>
     <fileIconProvider implementation="com.jetbrains.cidr.lang.OCFileIconProvider"/>
     <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
+    <fileType name="CMakeLists.txt" language="CMake" implementationClass="com.jetbrains.cmake.CMakeListsFileType"
+              fieldName="INSTANCE" fileNamesCaseInsensitive="CMakeLists.txt" extensions="cmake"/>
+    <fileType name="CMakeCache.txt" language="CMakeCache" implementationClass="com.jetbrains.cmake.CMakeCacheFileType"
+              fieldName="INSTANCE" fileNamesCaseInsensitive="CMakeCache.txt"/>
+    <lang.parserDefinition language="CMake" implementationClass="com.jetbrains.cmake.CMakeParserDefinition"/>
+    <lang.parserDefinition language="CMakeCache" implementationClass="com.jetbrains.cmake.CMakeCacheParserDefinition"/>
+    <lang.commenter language="CMake" implementationClass="com.jetbrains.cmake.CMakeCommenter"/>
+    <lang.commenter language="CMakeCache" implementationClass="com.jetbrains.cmake.CMakeCacheCommenter"/>
+    <lang.braceMatcher language="CMake" implementationClass="com.jetbrains.cmake.CMakeBraceMatcher"/>
+    <lang.foldingBuilder language="CMake" implementationClass="com.jetbrains.cmake.CMakeFoldingBuilder"/>
+    <lang.syntaxHighlighterFactory language="CMake" implementationClass="com.jetbrains.cmake.CMakeHighlighterFactory"/>
     <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
   </extensions>
   <projectListeners>
