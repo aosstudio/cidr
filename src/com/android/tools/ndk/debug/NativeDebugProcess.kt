@@ -32,6 +32,7 @@ import com.intellij.xdebugger.breakpoints.XBreakpointHandler
 import com.intellij.xdebugger.evaluation.EvaluationMode
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider
 import com.intellij.xdebugger.frame.XSuspendContext
+import com.intellij.xdebugger.ui.XDebugTabLayouter
 import com.jetbrains.cidr.execution.debugger.CidrDebugProcess
 import com.jetbrains.cidr.execution.debugger.CidrDebuggerLanguageSupportManager
 import com.jetbrains.cidr.lang.OCFileType
@@ -63,6 +64,7 @@ internal constructor(
   private val finished = AsyncPromise<Any>()
   private val target = AndroidTarget(client, architecture)
   private val breakpoints = NativeBreakpoints(session, ::submit)
+  private val lldb = LldbConsole(session, ::command)
   private val launchContext = if (launched) appContext else null
 
   // Layout Inspector uses getJavaSession to associate a hybrid session with its JDWP port.
@@ -83,6 +85,30 @@ internal constructor(
       client.device.serialNumber == other.device.serialNumber
 
   override fun createConsole(): ExecutionConsole = console ?: super.createConsole()
+
+  override fun createTabLayouter(): XDebugTabLayouter = lldb
+
+  private fun command(text: String) {
+    val frame = session.currentStackFrame as? NativeStack.Frame
+    submit {
+      if (!configured) {
+        lldb.print("LLDB is still attaching. Retry the command after attachment.", ConsoleViewContentType.ERROR_OUTPUT)
+        return@submit
+      }
+      val args =
+        EvaluateArguments().apply {
+          context = "repl"
+          // Force LLDB command parsing even when a local has the same name.
+          expression = "`$text"
+          frameId = frame?.frame?.id
+        }
+      try {
+        lldb.print(await(dap.evaluate(args)).result)
+      } catch (failure: CompletionException) {
+        lldb.print(failure.cause?.message ?: "Command failed", ConsoleViewContentType.ERROR_OUTPUT)
+      }
+    }
+  }
 
   override fun doGetProcessHandler(): DefaultDebugProcessHandler =
     object : DefaultDebugProcessHandler() {
@@ -189,14 +215,15 @@ internal constructor(
         "targetTriple" to architecture.triple,
         "gdb-remote-hostname" to "127.0.0.1",
         "gdb-remote-port" to target.start(),
+        "commandEscapePrefix" to "`",
         // LLDB 21 can stall while loading a running Android app's modules in parallel over ADB.
         "initCommands" to
           listOf(
             "settings set target.parallel-module-load false",
             "settings set symbols.enable-external-lookup false",
             search,
-          ),
-        "postRunCommands" to listOf("process handle -p true -s false -n false SIGBUS SIGSEGV"),
+          ) + state.getUserStartupCommands(),
+        "postRunCommands" to listOf("process handle -p true -s false -n false SIGBUS SIGSEGV") + state.getUserPostAttachCommands(),
       )
     // Without a build ID, stripping changes LLDB's CRC-based UUID. Only remap the
     // newly deployed app's libraries, never an arbitrary process on manual attach.
@@ -281,7 +308,10 @@ internal constructor(
 
   override fun initialized() {}
 
-  override fun continued(event: ContinuedEventArguments) {}
+  override fun continued(event: ContinuedEventArguments) {
+    // Commands such as "continue" resume LLDB without going through XDebugger's toolbar.
+    submit { if (session.isSuspended) session.sessionResumed() }
+  }
 
   override fun capabilities(event: CapabilitiesEventArguments) {}
 
@@ -296,7 +326,9 @@ internal constructor(
   override fun exited(event: ExitedEventArguments) = end()
 
   override fun output(event: OutputEventArguments) {
-    if (!closing.get()) session.consoleView.print(event.output, ConsoleViewContentType.SYSTEM_OUTPUT)
+    if (closing.get()) return
+    if (event.category == null || event.category == "console") lldb.print(event.output, ConsoleViewContentType.SYSTEM_OUTPUT)
+    else session.consoleView.print(event.output, ConsoleViewContentType.SYSTEM_OUTPUT)
   }
 
   override fun breakpoint(event: BreakpointEventArguments) {
@@ -308,6 +340,7 @@ internal constructor(
     if (!configured || event.preserveFocusHint == true) return
     submit {
       breakpoints.runTo(null)
+      (event.description ?: event.text)?.let { lldb.print(it, ConsoleViewContentType.SYSTEM_OUTPUT) }
       val stacks = await(dap.threads()).threads.map { NativeStack(dap, it) }.toTypedArray()
       if (stacks.isEmpty()) return@submit
       val active = stacks.firstOrNull { it.thread == event.threadId } ?: stacks.first()
@@ -418,7 +451,7 @@ internal constructor(
   companion object {
     private val LOG = Logger.getInstance(NativeDebugProcess::class.java)
 
-    private fun quote(path: String) = "\"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    internal fun quote(path: String) = "\"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     internal fun libraryMapping(packagePaths: String, abi: Abi, symbols: File): String? {
       val apk = packagePaths.lineSequence().firstOrNull { it.startsWith("package:/data/app/") && it.endsWith("/base.apk") } ?: return null

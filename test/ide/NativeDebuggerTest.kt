@@ -1,7 +1,9 @@
 package org.aosstudio.test
 
 import com.android.tools.ndk.debug.NativeDebugProcess
+import com.android.tools.ndk.debug.NativeInspector
 import com.android.tools.ndk.debug.ProcessAbi
+import com.android.tools.ndk.run.editor.NativeAndroidDebuggerState
 import com.intellij.openapi.ui.MessageType
 import com.intellij.xdebugger.XDebugSession
 import com.intellij.xdebugger.frame.XSuspendContext
@@ -14,10 +16,13 @@ import java.util.concurrent.CompletionException
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.eclipse.lsp4j.jsonrpc.debug.json.DebugMessageJsonHandler
 import org.eclipse.lsp4j.jsonrpc.messages.ResponseMessage
+import org.jdom.Element
 
 object NativeDebuggerTest {
   @JvmStatic
   fun main(args: Array<String>) {
+    commandSettings()
+    memoryViews()
     rejectedStepOut()
     val (tools, install) = args
     for ((arch, app, symbols) in args.drop(2).chunked(3)) {
@@ -35,6 +40,33 @@ object NativeDebuggerTest {
     }
     check(ProcessAbi.from(null) == null && ProcessAbi.from("32-bit (arm64)") == null && ProcessAbi.from("riscv64") == null)
     println("NativeDebuggerTest passed")
+  }
+
+  private fun memoryViews() {
+    // Android memory is little-endian. The same bytes can be unsigned pixels or signed samples.
+    val bytes = byteArrayOf(-1, 0, 0, -128, 0, -1, 0, -1)
+    check(NativeInspector.array(bytes, 4, "int16").lines().map { it.substringAfterLast(' ').toInt() } == listOf(255, -32768, -256, -256))
+    val rgba = NativeInspector.image(bytes, 1, 2, "RGBA")
+    check(rgba.getRGB(0, 0) == 0x80ff0000.toInt())
+    check(rgba.getRGB(0, 1) == 0xff00ff00.toInt())
+  }
+
+  private fun commandSettings() {
+    // Studio stores each command separately. Loading another configuration must replace both lists.
+    val xml = Element("debugger")
+    xml.addContent(Element("startup_commands").setAttribute("startup_commands_attr", "command alias whereami frame info"))
+    xml.addContent(Element("post_attach_commands").setAttribute("post_attach_commands_attr", "process status"))
+    val state = NativeAndroidDebuggerState()
+    state.readExternal(xml)
+    check(state.getUserStartupCommands() == listOf("command alias whereami frame info"))
+    check(state.getUserPostAttachCommands() == listOf("process status"))
+    val commands = listOf("whereami", "frame select 1", "whereami")
+    state.setUserPostAttachCommands(commands)
+    state.writeExternal(xml)
+    state.readExternal(xml)
+    check(state.getUserPostAttachCommands() == commands)
+    state.readExternal(Element("debugger"))
+    check(state.getUserStartupCommands().isEmpty() && state.getUserPostAttachCommands().isEmpty())
   }
 
   private fun breakpointWithoutBuildId(lldb: String, app: String, install: String, symbols: File, target: ProcessAbi) {

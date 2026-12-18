@@ -30,7 +30,29 @@ internal class NativeStack(private val dap: IDebugProtocolServer, info: DebugThr
     }
   }
 
-  private inner class Frame(private val frame: StackFrame) : XStackFrame() {
+  inner class Frame(val frame: StackFrame) : XStackFrame() {
+    val adapter
+      get() = dap
+
+    fun address(input: String, instruction: Boolean): CompletableFuture<String> {
+      if (input.isBlank() && instruction) {
+        frame.instructionPointerReference?.let {
+          return CompletableFuture.completedFuture(it)
+        }
+      }
+      if (input.isBlank()) return CompletableFuture.failedFuture(IllegalArgumentException("Enter an address or pointer expression."))
+      if (input.matches(Regex("0[xX][0-9a-fA-F]+"))) return CompletableFuture.completedFuture(input)
+      val args =
+        EvaluateArguments().apply {
+          expression = "(void *)($input)"
+          frameId = frame.id
+          context = "watch"
+        }
+      return dap.evaluate(args).thenApply { response ->
+        Regex("0x[0-9a-fA-F]+").find(response.result)?.value ?: error("No address for $input")
+      }
+    }
+
     private val position =
       frame.source
         ?.path
@@ -55,6 +77,15 @@ internal class NativeStack(private val dap: IDebugProtocolServer, info: DebugThr
           node.setErrorMessage(error.toString())
           return@whenComplete
         }
+        response.scopes
+          .firstOrNull { it.presentationHint == "registers" || it.name == "Registers" }
+          ?.let { registers ->
+            val group =
+              object : XValueGroup("Registers") {
+                override fun computeChildren(node: XCompositeNode) = variables(registers.variablesReference, node)
+              }
+            node.addChildren(XValueChildrenList.bottomGroup(group), false)
+          }
         val scope = response.scopes.firstOrNull { it.presentationHint == "locals" || it.name == "Locals" }
         if (scope != null) variables(scope.variablesReference, node) else node.addChildren(XValueChildrenList.EMPTY, true)
       }
