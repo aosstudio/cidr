@@ -39,6 +39,7 @@
               fieldName="INSTANCE" extensions="c;cc;cpp;cxx;c++;h;hh;hpp;hxx;h++;inl;ipp;tpp;m;mm"/>
     <fileIconProvider implementation="com.jetbrains.cidr.lang.OCFileIconProvider"/>
     <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
+    <lang.refactoringSupport language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.CppRefactoring"/>
     <enterHandlerDelegate implementation="com.jetbrains.cidr.lang.DoxygenEnter"/>
     <completion.contributor language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.DoxygenCompletion" order="first"/>
     <fileBasedIndex implementation="com.jetbrains.cidr.lang.OCIncludes"/>
@@ -102,6 +103,42 @@
     <editorNotificationProvider implementation="com.android.tools.ndk.NativeFileNotification"/>
   </extensions>
   <actions>
+    <action id="CIDR.Lang.Cpp.GenerateConstructor" class="com.jetbrains.cidr.lang.CppAction" text="Constructor">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateDestructor" class="com.jetbrains.cidr.lang.CppAction" text="Destructor">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateGetter" class="com.jetbrains.cidr.lang.CppAction" text="Getter">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateSetter" class="com.jetbrains.cidr.lang.CppAction" text="Setter">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateGetterAndSetter" class="com.jetbrains.cidr.lang.CppAction" text="Getter and Setter">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateEqualityOperators" class="com.jetbrains.cidr.lang.CppAction" text="Equality Operators">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateRelationalOperators" class="com.jetbrains.cidr.lang.CppAction" text="Relational Operators">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateStreamOutputOperator" class="com.jetbrains.cidr.lang.CppAction" text="Stream Output Operator">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.GenerateDefinitions" class="com.jetbrains.cidr.lang.CppAction" text="Generate Definitions…">
+      <add-to-group group-id="GenerateGroup"/>
+    </action>
+    <action id="CIDR.Lang.IntroduceDefine" class="com.jetbrains.cidr.lang.CppAction" text="Introduce Macro…">
+      <add-to-group group-id="IntroduceActionsGroup"/>
+    </action>
+    <action id="CIDR.Lang.IntroduceTypedef" class="com.jetbrains.cidr.lang.CppAction" text="Introduce Type Alias…">
+      <add-to-group group-id="IntroduceActionsGroup"/>
+    </action>
+    <action id="CIDR.Lang.Cpp.ExtractLambda" class="com.jetbrains.cidr.lang.CppAction" text="Extract Lambda…">
+      <add-to-group group-id="IntroduceActionsGroup"/>
+    </action>
     <action id="Android.AddCppToModule" class="com.android.tools.ndk.AddCppToModule" text="Add C++ to Module">
       <add-to-group group-id="ProjectViewPopupMenu" anchor="before" relative-to-action="CutCopyPasteGroup"/>
       <add-to-group group-id="FileMenu" anchor="before" relative-to-action="FileMainSettingsGroup"/>

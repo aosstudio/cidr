@@ -13,11 +13,14 @@ import com.intellij.util.concurrency.AppExecutorUtil
 import java.net.URI
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
+import org.eclipse.lsp4j.DocumentSymbolParams
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
 import org.eclipse.lsp4j.services.LanguageServer
 
 internal interface ClangdServer : LanguageServer {
+  @JsonRequest("textDocument/ast") fun ast(params: DocumentSymbolParams): CompletableFuture<CppNode?>
+
   @JsonRequest("textDocument/switchSourceHeader") fun switchSourceHeader(file: TextDocumentIdentifier): CompletableFuture<String>
 }
 
