@@ -39,6 +39,15 @@
     <fileIconProvider implementation="com.jetbrains.cidr.lang.OCFileIconProvider"/>
     <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
     <gotoDeclarationHandler implementation="com.jetbrains.cidr.lang.jni.JniNavigation"/>
+    <localInspection language="JAVA" shortName="JavaJni" groupName="JNI" displayName="Missing Java native implementation"
+                     enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cidr.lang.jni.JavaJniInspection"/>
+    <localInspection language="kotlin" shortName="KotlinJni" groupName="JNI" displayName="Kotlin external function binding"
+                     enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cidr.lang.jni.KotlinJniInspection"/>
+    <localInspection language="ObjectiveC" shortName="Jni" groupName="JNI" displayName="JNI declarations and calls"
+                     enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cidr.lang.jni.JniInspection"/>
+    <completion.contributor language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.jni.JniCompletion" order="first"/>
+    <codeInsight.parameterNameHints language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.jni.JniHints"/>
+    <lang.foldingBuilder language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.jni.JniFolding"/>
     <intentionAction>
       <className>com.jetbrains.cidr.lang.jni.CreateJniImplementation</className>
       <category>JNI</category>

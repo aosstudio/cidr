@@ -23,8 +23,8 @@ private fun escape(text: String) = buildString {
 
 private val escapes = Regex("_0([A-Fa-f0-9]{4})|_[123]|_")
 
-// Decode only to select index candidates. Always compare the complete encoded name.
-internal fun methodWord(export: String) =
+// Use the decoded name for display and candidate selection. Compare the complete encoding when resolving.
+internal fun decodedName(export: String) =
   escapes
     .replace(export.removePrefix("Java_")) {
       when (it.value) {
@@ -36,23 +36,25 @@ internal fun methodWord(export: String) =
       }
     }
     .substringBefore("..")
-    .substringAfterLast('.')
+
+internal fun methodWord(export: String) = decodedName(export).substringAfterLast('.')
 
 internal class JniMethod
 private constructor(
   val source: PsiNameIdentifierOwner,
   val method: PsiMethod,
-  owner: String,
+  val owner: String,
   val static: Boolean,
 ) {
   private val prefix = "Java_" + escape(owner.replace('.', '/')) + "_"
   val shortName = prefix + escape(method.name)
+  val fixedName = source is KtNamedFunction && source.annotationEntries.any { it.shortName?.asString() == "JvmName" }
   val overloaded by lazy {
     method.containingClass!!.findMethodsByName(method.name, false).count { it.hasModifierProperty(PsiModifier.NATIVE) } > 1
   }
   val longName by lazy {
-    val types = method.parameterList.parameters.map { ClassUtil.getBinaryPresentation(it.type) }
-    if (types.any { it.trimStart('[').isEmpty() }) null else shortName + "__" + escape(types.joinToString(""))
+    val types = method.parameterList.parameters.map { it.type.descriptor() ?: return@lazy null }
+    shortName + "__" + escape(types.joinToString(""))
   }
 
   fun matches(export: String) = if (export == shortName) !overloaded else export == longName

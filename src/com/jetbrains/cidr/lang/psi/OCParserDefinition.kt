@@ -97,7 +97,7 @@ class OCParserDefinition : ParserDefinition {
     val TOKENS =
       Pattern.compile(
         """(\s+)|(//[^\n]*|/\*[\s\S]*?(?:\*/|\z))|(#[^\n]*)|""" +
-          """(Java_\w++)(?=\s*\(\s*JNIEnv\s*\*[^();{}]*\)\s*(?:noexcept\s*)?\{)|""" +
+          """(Java_\w++)(?=\s*\([^();{}]*\)\s*(?:noexcept\s*)?\{)|""" +
           """R"([^\s()\\]{0,16})\([\s\S]*?\)\5"|"(?:[^"\\\n]++|\\.)*+"?|[^/"#*\s]++|.""",
       )
   }
