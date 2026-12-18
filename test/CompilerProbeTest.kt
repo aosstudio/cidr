@@ -1,5 +1,6 @@
 package org.aosstudio.test
 
+import com.android.tools.ndk.Compilation
 import com.jetbrains.cidr.lang.CLanguageKind
 import com.jetbrains.cidr.lang.toolchains.CidrCompilerSwitches
 import com.jetbrains.cidr.lang.toolchains.CidrToolEnvironment
@@ -10,6 +11,10 @@ object CompilerProbeTest {
   @JvmStatic
   fun main(args: Array<String>) {
     val root = Path.of("workspace").toAbsolutePath()
+    val source = Compilation.Command(root, root.resolve("main.cpp"), Path.of("clang++"), listOf("-O2", "-g", "-O0"))
+    check(source.optimizationFlag() == null)
+    check(source.copy(flags = listOf("-O0", "-Oz", "-g")).optimizationFlag() == "-Oz")
+    check(source.copy(flags = listOf("-g", "-DLEVEL=-O3")).optimizationFlag() == null)
     val target = listOf("-target", "aarch64-linux-android24", "--sysroot=android sdk/sysroot")
     val unsafe = listOf("-fplugin=plugin.so", "@other.rsp", "-o", "existing.o", "-Xclang", "-load", "-c", "source.mm")
     val settings =

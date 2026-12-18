@@ -13,6 +13,7 @@
   <depends>com.intellij.java</depends>
   <depends>org.jetbrains.kotlin</depends>
   <depends>com.intellij.gradle</depends>
+  <depends>com.android.tools.gradle.dsl</depends>
   <depends optional="true" config-file="textmate.xml">org.jetbrains.plugins.textmate</depends>
   <extensionPoints>
     <extensionPoint qualifiedName="cidr.lang.includeHelper" interface="com.jetbrains.cidr.lang.OCIncludeHelper"/>
@@ -98,8 +99,22 @@
     <platform.backend.documentation.targetProvider implementation="com.jetbrains.cmake.CMakeDocumentation"/>
     <platform.backend.documentation.lookupElementTargetProvider implementation="com.jetbrains.cmake.CMakeDocumentation"/>
     <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
+    <editorNotificationProvider implementation="com.android.tools.ndk.NativeFileNotification"/>
   </extensions>
   <actions>
+    <action id="Android.AddCppToModule" class="com.android.tools.ndk.AddCppToModule" text="Add C++ to Module">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="before" relative-to-action="CutCopyPasteGroup"/>
+      <add-to-group group-id="FileMenu" anchor="before" relative-to-action="FileMainSettingsGroup"/>
+    </action>
+    <action id="CPP.ProjectView.ShowFilesUnknownToCMake" class="com.android.tools.ndk.ShowUnknownFiles" text="Show Files Unknown to CMake">
+      <add-to-group group-id="ProjectView.ToolWindow.SecondaryActions" anchor="after" relative-to-action="ProjectView.ShowLibraryContents"/>
+    </action>
+    <action id="CPP.NewCppFile" class="com.android.tools.ndk.NewNativeSource" text="C/C++ Source File">
+      <add-to-group group-id="NewGroup" anchor="after" relative-to-action="NewFromTemplate"/>
+    </action>
+    <action id="CPP.NewHeaderFile" class="com.android.tools.ndk.NewNativeHeader" text="C/C++ Header File">
+      <add-to-group group-id="NewGroup" anchor="after" relative-to-action="CPP.NewCppFile"/>
+    </action>
     <action id="CIDR.IncludeHierarchy" class="com.jetbrains.cidr.lang.IncludeHierarchy" text="Include Hierarchy">
       <add-to-group group-id="GoToMenu"/>
     </action>
@@ -111,6 +126,7 @@
     </action>
   </actions>
   <projectListeners>
+    <listener class="com.android.tools.ndk.NativeFileNotification" topic="com.intellij.xdebugger.XDebuggerManagerListener"/>
     <listener class="com.android.tools.ndk.NativeWorkspace"
               topic="com.android.tools.idea.gradle.project.sync.GradleSyncListenerWithRoot"/>
   </projectListeners>
