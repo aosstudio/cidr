@@ -96,23 +96,36 @@ protected constructor(
         private val symbols = JTextArea(2, 32)
         private val directory = JTextField()
         private val source = JTextField()
+        private val startup = JTextArea(6, 40)
+        private val postAttach = JTextArea(6, 40)
         override val component: JComponent =
-          FormBuilder.createFormBuilder()
-            .addLabeledComponent("LLDB working directory (defaults to project root)", directory)
-            .addLabeledComponent("Build machine source root to map to the local project", source)
-            .addLabeledComponent("Additional symbol directories (one per line)", JScrollPane(symbols))
-            .panel
+          JTabbedPane().apply {
+            addTab(
+              "Symbol Directories",
+              FormBuilder.createFormBuilder()
+                .addLabeledComponent("LLDB working directory (defaults to project root)", directory)
+                .addLabeledComponent("Build machine source root to map to the local project", source)
+                .addLabeledComponent("Additional symbol directories (one per line)", JScrollPane(symbols))
+                .panel,
+            )
+            addTab("LLDB Startup Commands", JScrollPane(startup))
+            addTab("LLDB Post Attach Commands", JScrollPane(postAttach))
+          }
 
         override fun resetFrom(state: NativeAndroidDebuggerState) {
           symbols.text = state.SYMBOL_DIRS
           directory.text = state.workingDir
           source.text = state.SOURCE_ROOT
+          startup.text = state.getUserStartupCommands().joinToString("\n")
+          postAttach.text = state.getUserPostAttachCommands().joinToString("\n")
         }
 
         override fun applyTo(state: NativeAndroidDebuggerState) {
           state.symbolDirs = symbols.text.lines()
           state.workingDir = directory.text.trim()
           state.SOURCE_ROOT = source.text.trim()
+          state.setUserStartupCommands(startup.text.lines())
+          state.setUserPostAttachCommands(postAttach.text.lines())
         }
       }
   }
