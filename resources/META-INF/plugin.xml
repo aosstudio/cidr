@@ -38,6 +38,11 @@
               fieldName="INSTANCE" extensions="c;cc;cpp;cxx;c++;h;hh;hpp;hxx;h++;inl;ipp;tpp;m;mm"/>
     <fileIconProvider implementation="com.jetbrains.cidr.lang.OCFileIconProvider"/>
     <lang.parserDefinition language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.psi.OCParserDefinition"/>
+    <enterHandlerDelegate implementation="com.jetbrains.cidr.lang.DoxygenEnter"/>
+    <completion.contributor language="ObjectiveC" implementationClass="com.jetbrains.cidr.lang.DoxygenCompletion" order="first"/>
+    <fileBasedIndex implementation="com.jetbrains.cidr.lang.OCIncludes"/>
+    <editorFactoryDocumentListener implementation="com.jetbrains.cidr.lang.ClangdUndo"/>
+    <projectConfigurable parentId="language" id="cidr.clangd" displayName="C/C++" instance="com.jetbrains.cidr.lang.ClangdConfigurable"/>
     <gotoDeclarationHandler implementation="com.jetbrains.cidr.lang.jni.JniNavigation"/>
     <localInspection language="JAVA" shortName="JavaJni" groupName="JNI" displayName="Missing Java native implementation"
                      enabledByDefault="true" level="WARNING" implementationClass="com.jetbrains.cidr.lang.jni.JavaJniInspection"/>
@@ -95,6 +100,12 @@
     <platform.lsp.integrationProvider implementation="com.jetbrains.cidr.lang.Clangd"/>
   </extensions>
   <actions>
+    <action id="CIDR.IncludeHierarchy" class="com.jetbrains.cidr.lang.IncludeHierarchy" text="Include Hierarchy">
+      <add-to-group group-id="GoToMenu"/>
+    </action>
+    <action id="CIDR.SwitchHeaderSource" class="com.jetbrains.cidr.lang.SwitchHeaderSource" text="Switch Header/Source">
+      <add-to-group group-id="GoToMenu"/>
+    </action>
     <action id="CMake.NewCMakeLists" class="com.jetbrains.cmake.NewCMakeLists" text="CMakeLists.txt">
       <add-to-group group-id="NewGroup" anchor="after" relative-to-action="NewFromTemplate"/>
     </action>
