@@ -24,6 +24,13 @@ data class Compilation(val commands: List<Command>, val files: Set<Path>, val he
 
   @JvmRecord
   data class Command(val directory: Path, val file: Path, val compiler: Path, val flags: List<String>) {
+    // Target options can override the build type's default optimization level.
+    fun optimizationFlag(): String? = flags.lastOrNull { optimization.matches(it) }?.takeUnless { it == "-O0" }
+
+    companion object {
+      private val optimization = Regex("-O([0-9]+|fast|g|s|z)?")
+    }
+
     fun language(): NativeLanguageKind {
       val index = flags.lastIndexOf("-x")
       val cpp = if (index >= 0 && index < flags.lastIndex) "++" in flags[index + 1] else !file.toString().endsWith(".c")

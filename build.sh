@@ -8,6 +8,7 @@ work=$(mktemp -d "$PWD/out/build.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 jars=("$studio"/lib/*.jar "$studio"/plugins/android/lib/*.jar
       "$studio/plugins/gradle-plugin/lib/intellij.gradle.jar"
+      "$studio/plugins/gradle-dsl/lib/gradle-dsl.jar"
       "$studio/plugins/java/lib/intellij.java.psi.jar" "$studio/plugins/java/lib/intellij.java.frontback.psi.jar" "$studio/plugins/java/lib/modules/intellij.java.indexing.jar"
       "$studio/plugins/Kotlin/lib/kotlinc.kotlin-compiler-common.jar"
       "$studio/plugins/java/lib/modules/intellij.java.debugger.jar")
