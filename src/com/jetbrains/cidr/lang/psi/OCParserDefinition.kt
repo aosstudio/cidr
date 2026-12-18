@@ -12,6 +12,8 @@ import com.jetbrains.cidr.lang.jni.JniExport
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
+internal val DIRECTIVE = IElementType("DIRECTIVE", OCLanguage)
+
 // Expose preprocessor nodes and source positions to the IDE. clangd handles C/C++ semantics.
 class OCParserDefinition : ParserDefinition {
   override fun getFileNodeType() = FILE
@@ -90,7 +92,6 @@ class OCParserDefinition : ParserDefinition {
 
   private companion object {
     val FILE = IFileElementType(OCLanguage)
-    val DIRECTIVE = IElementType("DIRECTIVE", OCLanguage)
     val EXPORT = IElementType("JNI_EXPORT", OCLanguage)
     val COMMENT = IElementType("COMMENT", OCLanguage)
     val TEXT = IElementType("TEXT", OCLanguage)

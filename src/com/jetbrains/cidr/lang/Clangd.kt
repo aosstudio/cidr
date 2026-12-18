@@ -7,21 +7,30 @@ import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.Lsp4jClient
 import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport
 import com.intellij.platform.lsp.api.customization.LspFormattingSupport
+import com.intellij.platform.lsp.api.customization.LspRenameSupport
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 import com.intellij.psi.PsiFile
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import org.eclipse.lsp4j.PublishDiagnosticsParams
 
 class Clangd : LspIntegrationProvider {
   override fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspIntegrationProvider.LspClientStarter) {
@@ -32,8 +41,45 @@ class Clangd : LspIntegrationProvider {
   }
 
   private class Descriptor(project: Project) : ProjectWideLspClientDescriptor(project, "clangd") {
+    override val lsp4jServerClass = ClangdServer::class.java
+
+    override fun createLsp4jClient(handler: LspServerNotificationsHandler) =
+      Lsp4jClient(
+        object : LspServerNotificationsHandler by handler {
+          override fun publishDiagnostics(params: PublishDiagnosticsParams) {
+            val version = params.version
+            val file = if (version == null || project.isDisposed) null else findFileByUri(params.uri)
+            val document = file?.let { FileDocumentManager.getInstance().getCachedDocument(it) as? DocumentEx }
+            if (version == null || document == null || !ClangdUndo.hasHistory(document)) {
+              handler.publishDiagnostics(params)
+              return
+            }
+            // A single undo can yield read access between template edits. Wait for the EDT
+            // to finish the command before comparing the server snapshot with the final text.
+            ApplicationManager.getApplication()
+              .invokeLater(
+                {
+                  params.version = ClangdUndo.reconcile(document, version)
+                  handler.publishDiagnostics(params)
+                },
+                project.disposed,
+              )
+          }
+        },
+      )
+
     override val lspCustomization =
       object : LspCustomization() {
+        override val renameCustomizer =
+          object : LspRenameSupport() {
+            override fun shouldRunRename(psiFile: PsiFile) = psiFile.fileType == OCFileType
+          }
+
+        override val documentHighlightsCustomizer =
+          object : LspDocumentHighlightsSupport() {
+            override fun shouldAskServerForDocumentHighlights(psiFile: PsiFile) = psiFile.fileType == OCFileType
+          }
+
         override val semanticTokensCustomizer =
           object : LspSemanticTokensSupport() {
             // The platform default only requests tokens for plain text and TextMate PSI.
@@ -79,7 +125,13 @@ class Clangd : LspIntegrationProvider {
       } catch (ex: IOException) {
         throw ExecutionException("Cannot prepare clangd compilation database", ex)
       }
-      return GeneralCommandLine(clangd.toString(), "--compile-commands-dir=$dir")
+      val settings = project.service<ClangdSettings>().state
+      return GeneralCommandLine(
+        clangd.toString(),
+        "--compile-commands-dir=$dir",
+        "--clang-tidy=${settings.tidy}",
+        "--fallback-style=${settings.style}",
+      )
     }
 
     private fun writeDatabase(path: Path, active: List<Compilation>) {
