@@ -26,14 +26,14 @@ import java.util.Collections
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
-private fun PsiElement.filesWith(word: String, scope: GlobalSearchScope): List<PsiFile> {
+internal fun PsiElement.filesWith(word: String, scope: GlobalSearchScope): List<PsiFile> {
   if (word.isEmpty() || DumbService.isDumb(project)) return emptyList()
   val files = Collections.synchronizedList(mutableListOf<PsiFile>())
   PsiSearchHelper.getInstance(project).processAllFilesWithWord(word, scope, { files.add(it) }, true)
   return files
 }
 
-private fun nativeScope(project: Project) =
+internal fun nativeScope(project: Project) =
   GlobalSearchScope.getScopeRestrictedByFileTypes(GlobalSearchScope.projectScope(project), OCFileType)
 
 internal fun JniMethod.exports(includeAmbiguous: Boolean = false): List<JniExport> {
@@ -55,6 +55,7 @@ internal class JniExport(node: ASTNode) : ASTWrapperPsiElement(node), PsiNamedEl
   }
 
   fun declaration(): JniMethod? {
+    if (DumbService.isDumb(project)) return null
     val word = methodWord(text)
     val types = FileTypeManager.getInstance()
     val scope =
@@ -73,7 +74,10 @@ internal class JniExport(node: ASTNode) : ASTWrapperPsiElement(node), PsiNamedEl
           }
         declarations.filter { it.name == word }.mapNotNull { JniMethod.from(it) }.filter { it.matches(text) }
       }
-    return matches.singleOrNull()
+    if (matches.isNotEmpty()) return matches.singleOrNull()
+    // A Kotlin source rename can leave the JVM name pinned by @JvmName.
+    val owner = containingFile.jniClass(decodedName(text).substringBeforeLast('.')) ?: return null
+    return owner.findMethodsByName(word, false).mapNotNull { JniMethod.from(it) }.singleOrNull { it.fixedName && it.matches(text) }
   }
 
   override fun getReference() = referenceTo(null)
@@ -84,6 +88,7 @@ internal class JniExport(node: ASTNode) : ASTWrapperPsiElement(node), PsiNamedEl
 
       override fun handleElementRename(newElementName: String): PsiElement {
         val method = target ?: declaration() ?: throw IncorrectOperationException("Cannot resolve JNI declaration")
+        if (method.fixedName) return this@JniExport
         val name = method.renamed(text, newElementName)
         return setName(name)
       }
@@ -152,6 +157,7 @@ internal class JniKotlinRename : RenamePsiElementProcessor() {
 
   override fun prepareRenaming(element: PsiElement, newName: String, allRenames: MutableMap<PsiElement, String>, scope: SearchScope) {
     val method = JniMethod.from(element) ?: return
+    if (method.fixedName) return
     for (export in method.exports()) {
       if (!PsiSearchScopeUtil.isInScope(scope, export)) allRenames[export] = method.renamed(export.text, newName)
     }

@@ -10,7 +10,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.psi.*
 
-private fun PsiType.jniType(): String =
+internal fun PsiType.jniType(): String =
   when (this) {
     is PsiArrayType -> if (componentType is PsiPrimitiveType) componentType.jniType() + "Array" else "jobjectArray"
     is PsiPrimitiveType -> if (canonicalText == "void") "void" else "j$canonicalText"
@@ -56,7 +56,7 @@ internal class CreateJniImplementation : PsiElementBaseIntentionAction() {
       jni.method.returnType != null &&
       element.sourceSet() != null &&
       (!jni.overloaded || jni.longName != null) &&
-      jni.exports(includeAmbiguous = true).isEmpty()
+      jni.isMissing()
   }
 
   override fun invoke(project: Project, editor: Editor?, element: PsiElement) {
@@ -81,13 +81,7 @@ internal class CreateJniImplementation : PsiElementBaseIntentionAction() {
   }
 
   private fun insert(jni: JniMethod, name: String, sourceSet: PsiDirectory, dir: PsiDirectory?, target: PsiFile?) {
-    if (
-      DumbService.isDumb(sourceSet.project) ||
-        !jni.source.isValid ||
-        !sourceSet.isValid ||
-        target?.isValid == false ||
-        jni.exports(includeAmbiguous = true).isNotEmpty()
-    )
+    if (DumbService.isDumb(sourceSet.project) || !jni.source.isValid || !sourceSet.isValid || target?.isValid == false || !jni.isMissing())
       return
     val project = sourceSet.project
     val code = jni.stub(name, target?.virtualFile?.extension != "c")
