@@ -56,8 +56,10 @@ jars=("$jar" "$studio"/lib/*.jar "$studio"/plugins/android/lib/*.jar)
 classpath=$(IFS=:; echo "${jars[*]}")
 JAVA_HOME="$jdk" bash "$studio/plugins/Kotlin/kotlinc/bin/kotlinc" \
     -J-Djava.io.tmpdir="$work" -jvm-target 25 -Werror -no-reflect -classpath "$classpath" -Xfriend-paths="$jar" -d "$work/classes" \
-    test/ide/NativeSymbolizerTest.kt test/ide/NativeDebuggerTest.kt
+    test/ide/NativeSymbolizerTest.kt test/ide/NativeDebuggerTest.kt test/ide/CppEditsTest.kt
 java=("$jdk/bin/java" -Didea.home.path="$work/ide" -Duser.home="$work/home" -Djava.io.tmpdir="$work" -cp "$work/classes:$classpath")
+"${java[@]}" org.aosstudio.test.CppEditsTest "$plugin/clang/bin/clangd" "$work/point.cpp"
+"$bin/clang++" --target=aarch64-linux-android24 -std=c++17 -Werror=ignored-qualifiers -fsyntax-only "$work/point.cpp"
 "${java[@]}" org.aosstudio.test.NativeDebuggerTest "$debugger" "$install" "${debug_cases[@]}"
 "${java[@]}" org.aosstudio.test.NativeSymbolizerTest "${args[@]}"
 

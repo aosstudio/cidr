@@ -28,6 +28,30 @@ Use **Parameter Info** inside a call and **Quick Documentation** on a symbol. Cl
 
 Type `/**` or `/*!` on a line immediately above a function and press **Enter**. CIDR adds a documentation block with parameter and return tags for simple declarations. Check the tags for complex C++ signatures. Enter continues documentation lines, including `///` and `//!`. Use **Basic Completion** after `@` or `\` in documentation comments to complete common Doxygen commands.
 
+## Generate C++ code
+
+Place the caret inside a class or struct and choose **Code → Generate** (Alt+Insert on Linux). To use only certain fields, select their declarations first. Review or edit the proposed code before accepting. One **Undo** reverts the generated code and any added includes.
+
+- **Constructor** uses the fields in declaration order. **Destructor** adds a defaulted destructor.
+- **Getter**, **Setter** and **Getter and Setter** skip existing accessor names. Setters skip const and reference fields.
+- **Equality Operators** compares the fields. **Relational Operators** orders them lexicographically. **Stream Output Operator** writes field names and values to an output stream. Select fields that support the requested operations.
+- For **Generate Definitions**, put the caret on a function declaration ending in a semicolon. Edit the proposed body to implement the function in place. CIDR checks for an existing definition using clangd. Let indexing finish first.
+
+## Refactor a C++ selection
+
+Select code inside a function and choose **Refactor → Extract/Introduce** or search for the action with **Find Action**. Use a fresh name. Each action edits the current file and replaces the selection only.
+
+| Action | Selection and result |
+| --- | --- |
+| Introduce Variable or Constant | Select a complete expression in a simple statement. The local declaration goes immediately before that statement. Check the evaluation order if the statement has side effects. |
+| Introduce Parameter | Select a numeric, character or boolean literal in a standalone function or inline method. The new trailing parameter uses the literal as its default. Existing calls keep their spelling. Changing the signature can affect function pointers and binary compatibility. |
+| Introduce Macro | Select a single-line expression. A parenthesized macro surrounds the use with `#define` and `#undef`. |
+| Introduce Type Alias | Select an explicit type such as `int` in a local declaration. The action introduces a local `using` alias. |
+| Extract Method | Select an expression or complete expression statements in the outer block of a non-template function. The helper takes referenced variables by reference. |
+| Extract Lambda | Select an expression or complete expression statements. The local lambda captures by reference. Use this for selections that need the current object in an out-of-class method. |
+
+These actions use the active clangd configuration. Review the result before committing, especially for macros, overloaded functions and types that cannot be copied or default constructed.
+
 ## Checks and formatting
 
 Under **Settings → Languages & Frameworks → C/C++**, choose whether to run clang-tidy checks and select a fallback style for **Reformat Code**. Applying a change restarts clangd for this project.
