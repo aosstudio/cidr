@@ -16,6 +16,8 @@ import java.util.concurrent.CompletionException
 import java.util.concurrent.Executors
 import org.eclipse.lsp4j.debug.InitializeRequestArguments
 import org.eclipse.lsp4j.debug.StackTraceArguments
+import org.eclipse.lsp4j.debug.StackTraceResponse
+import org.eclipse.lsp4j.debug.ThreadsResponse
 import org.eclipse.lsp4j.debug.launch.DSPLauncher
 import org.eclipse.lsp4j.debug.services.IDebugProtocolClient
 import org.eclipse.lsp4j.debug.services.IDebugProtocolServer
@@ -77,6 +79,7 @@ object NativeDebuggerTest {
       // LLDB 23 defers the attach reply until configurationDone. A core needs no live breakpoints.
       NativeDebugProcess.configureAttach(dap, mapOf("program" to program, "coreFile" to core), ready) { check(ready.isDone) }
       val thread = NativeDebugProcess.await(dap.threads()).threads.first()
+      staleStop(dap)
       val stack = NativeDebugProcess.await(dap.stackTrace(StackTraceArguments().apply { threadId = thread.id }))
       val frame = stack.stackFrames.first()
       check(frame.name == "bar" && frame.line == 4) { "Unexpected core frame: $frame" }
@@ -84,6 +87,35 @@ object NativeDebuggerTest {
       process.destroy()
       executor.shutdownNow()
     }
+  }
+
+  private fun staleStop(dap: IDebugProtocolServer) {
+    // The process can resume before the threads request or between threads and stackTrace.
+    fun rejection(command: String, message: String): ResponseErrorException {
+      val response =
+        DebugMessageJsonHandler(emptyMap())
+          .parseMessage(
+            """{"command":"$command","request_seq":1,"seq":2,"success":false,"message":"$message","type":"response"}""",
+          ) as ResponseMessage
+      return ResponseErrorException(response.error)
+    }
+    var error = rejection("threads", "notStopped")
+    val running =
+      object : IDebugProtocolServer {
+        override fun threads() = CompletableFuture.failedFuture<ThreadsResponse>(error)
+      }
+    check(NativeDebugProcess.loadStop(running, null) == null)
+    val resumed =
+      object : IDebugProtocolServer {
+        override fun threads() = dap.threads()
+
+        override fun stackTrace(args: StackTraceArguments) =
+          CompletableFuture.failedFuture<StackTraceResponse>(rejection("stackTrace", "notStopped"))
+      }
+    check(NativeDebugProcess.loadStop(resumed, null) == null)
+    error = rejection("threads", "failed to retrieve threads from process")
+    val failure = runCatching { NativeDebugProcess.loadStop(running, null) }.exceptionOrNull()
+    check(failure is CompletionException && failure.cause === error)
   }
 
   private fun rejectedAttach() {
