@@ -238,7 +238,7 @@ internal constructor(
       breakpoints.install(dap)
       configured = true
     }
-    // LLDB 21 returns its pre-resume thread snapshot on the first request.
+    // LLDB returns its pre-resume thread snapshot on the first request.
     // Consume it now so the first stop sees threads created after launch.
     await(dap.threads())
     if (javaDebugger == null) releaseStartupWait() else attachJava(javaDebugger)
@@ -339,17 +339,13 @@ internal constructor(
   }
 
   override fun stopped(event: StoppedEventArguments) {
-    // LLDB reports the attach SIGSTOP before configurationDone automatically resumes it.
     if (!configured || event.preserveFocusHint == true) return
     submit {
+      val (active, stacks) = loadStop(dap, event.threadId) ?: return@submit
+      if (closing.get()) return@submit
       breakpoints.runTo(null)
       (event.description ?: event.text)?.let { lldb.print(it, ConsoleViewContentType.SYSTEM_OUTPUT) }
-      val stacks = await(dap.threads()).threads.map { NativeStack(dap, it) }.toTypedArray()
-      if (stacks.isEmpty()) return@submit
-      val active = stacks.firstOrNull { it.thread == event.threadId } ?: stacks.first()
       thread = active.thread
-      await(active.load())
-      if (closing.get()) return@submit
       val context =
         object : XSuspendContext() {
           override fun getActiveExecutionStack() = active
@@ -453,6 +449,20 @@ internal constructor(
 
   companion object {
     private val LOG = Logger.getInstance(NativeDebugProcess::class.java)
+
+    internal fun loadStop(dap: IDebugProtocolServer, threadId: Int?): Pair<NativeStack, Array<NativeStack>>? {
+      try {
+        val stacks = await(dap.threads()).threads.map { NativeStack(dap, it) }.toTypedArray()
+        val active = stacks.firstOrNull { it.thread == threadId } ?: stacks.firstOrNull() ?: return null
+        await(active.load())
+        return active to stacks
+      } catch (failure: CompletionException) {
+        // configurationDone can resume the attach SIGSTOP while its notification is queued.
+        // LLDB may reject either request once the process is running.
+        if ((failure.cause as? ResponseErrorException)?.responseError?.message == "notStopped") return null
+        throw failure
+      }
+    }
 
     internal fun configureAttach(
       dap: IDebugProtocolServer,
