@@ -36,27 +36,29 @@ case ${1:-} in
         "$java" -jar "$detekt" --config detekt.yml --input src,test
         ;;
     build)
-        archive=$(fetch https://github.com/aosstudio/studio/releases/download/latest/aosstudio-x86_64-linux-gnu.tar.zst \
-            81b8ef42520d8ad1bba9b53af85d8040ab9e3849474b2924d30ed1a19f58dd73)
+        # Studio consumes CIDR. Use the current Nightly only as the compilation environment.
+        archive=$cache/aosstudio-x86_64-linux-gnu.tar.zst
+        curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 \
+            https://github.com/aosstudio/studio/releases/download/latest/aosstudio-x86_64-linux-gnu.tar.zst -o "$archive"
         tar --zstd -xf "$archive" -C "$cache"
         JAVA_HOME="$studio/jbr" bash build.sh "$studio"
         ;;
     test)
         export JAVA_HOME="$studio/jbr"
         bash test.sh "$studio"
-        llvm=https://github.com/aosstudio/llvm-toolchain/releases/download/v21.1.8-1
-        clang=$(fetch "$llvm/aosstudio-clang-tools-21.1.8-x86_64-linux-gnu.tar.gz" \
-            64084b83dfdd28a9869a4580189f0a658c6eae6f2f466c95a9029eb98bdbf50a)
-        lldb=$(fetch "$llvm/aosstudio-lldb-21.1.8-x86_64-linux-gnu.tar.gz" \
-            8c1f019ca4a608bee7ad417870a77fbc46e5ed25b1538ff33aa50c828cc4e219)
+        llvm=https://github.com/aosstudio/llvm-toolchain/releases/download/v23.1.6-1
+        clang=$(fetch "$llvm/aosstudio-clang-tools-23.1.6-x86_64-linux-gnu.tar.gz" \
+            82dac2564c7117abc1deb61e509c656dc6d78bc22a5b0ccaec84bd9ebefad588)
+        lldb=$(fetch "$llvm/aosstudio-lldb-23.1.6-x86_64-linux-gnu.tar.gz" \
+            bec9cf9b404118d09e527d97a5b614e1d05c95fd07dbab43367dea2334f0e5d7)
         declare -A servers=(
-            [arm64-v8a]=e6d2ecdd440d1312336adaacec3cdb66ac118459e7761fed86a140743d3186a7
-            [armeabi-v7a]=24789f2a0c9d3c074b670ed72437f3e44f9e7488dc2aaee884dde8c9cc147e64
-            [x86]=3f2d7ea8decf9761503773706c83de9b1ca04b3b2370f4c58869494042546625
-            [x86_64]=5829e95b8eb67691d916dc5119bd734fd668b43c1b4d831ab26951adb9daf0dc
+            [arm64-v8a]=41aee4bb1137b463a9fae9e2731f2f06e585dab955d39187d33017cedea50799
+            [armeabi-v7a]=6995807cf10c04cb2263b3f5bf303d0214d3c9d6fc7067ccfa8bbabcabd2e356
+            [x86]=614f13ef016307209575269d2836063fe8605bfe00cd6554b9e7d0032e15c56d
+            [x86_64]=28e0f05cbc641895ac9a7f9c97db20fae7488f5bef665bf813394de1a4c893cc
         )
         for abi in "${!servers[@]}"; do
-            server=$(fetch "$llvm/aosstudio-lldb-server-21.1.8-android-$abi.tar.gz" "${servers[$abi]}")
+            server=$(fetch "$llvm/aosstudio-lldb-server-23.1.6-android-$abi.tar.gz" "${servers[$abi]}")
             mkdir -p "$cache/servers/$abi"
             tar -xzf "$server" -C "$cache/servers/$abi"
         done
@@ -66,7 +68,11 @@ case ${1:-} in
         tar -xzf "$clang" -C "$cache/clang"
         tar -xzf "$lldb" -C "$cache/lldb"
         unzip -qo "$ndk" -d "$cache"
-        bash test/integration.sh "$studio" "$cache/clang" "$cache/lldb" "$cache/servers" "$cache/ndk-28.2.13676358"
+        # LLDB's postmortem fixture exercises a real DAP attach without a live device.
+        fixture=https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/lldb/test/API/functionalities/postmortem/elf-core
+        core=$(fetch "$fixture/linux-x86_64.core" 37b8a97d25bf3e1faf7b4ec463f4c68abe65bfb56239fafc6410022a6e44144b)
+        program=$(fetch "$fixture/linux-x86_64.out" a7d57f9b9fe0c13fe74abe375855ee567ef97b98f7870e450009e971be664480)
+        bash test/integration.sh "$studio" "$cache/clang" "$cache/lldb" "$cache/servers" "$cache/ndk-28.2.13676358" "$program" "$core"
         ;;
     *)
         echo "Usage: $0 {format|lint|build|test}" >&2

@@ -13,6 +13,12 @@ import java.lang.reflect.Proxy
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
+import java.util.concurrent.Executors
+import org.eclipse.lsp4j.debug.InitializeRequestArguments
+import org.eclipse.lsp4j.debug.StackTraceArguments
+import org.eclipse.lsp4j.debug.launch.DSPLauncher
+import org.eclipse.lsp4j.debug.services.IDebugProtocolClient
+import org.eclipse.lsp4j.debug.services.IDebugProtocolServer
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.eclipse.lsp4j.jsonrpc.debug.json.DebugMessageJsonHandler
 import org.eclipse.lsp4j.jsonrpc.messages.ResponseMessage
@@ -24,8 +30,10 @@ object NativeDebuggerTest {
     commandSettings()
     memoryViews()
     rejectedStepOut()
-    val (tools, install) = args
-    for ((arch, app, symbols) in args.drop(2).chunked(3)) {
+    val (tools, install, program, core) = args
+    attachCore("$tools/bin/lldb-dap", program, core)
+    rejectedAttach()
+    for ((arch, app, symbols) in args.drop(4).chunked(3)) {
       val bits = if (arch == "arm64" || arch == "x86_64") 64 else 32
       val target = checkNotNull(ProcessAbi.from("$bits-bit ($arch)"))
       check(ProcessAbi.from(arch) == target && ProcessAbi.from(target.abi.toString()) == target)
@@ -40,6 +48,56 @@ object NativeDebuggerTest {
     }
     check(ProcessAbi.from(null) == null && ProcessAbi.from("32-bit (arm64)") == null && ProcessAbi.from("riscv64") == null)
     println("NativeDebuggerTest passed")
+  }
+
+  private fun attachCore(adapter: String, program: String, core: String) {
+    val ready = CompletableFuture<Void>()
+    val client =
+      object : IDebugProtocolClient {
+        override fun initialized() {
+          ready.complete(null)
+        }
+      }
+    val process = ProcessBuilder(adapter).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    val executor = Executors.newCachedThreadPool()
+    try {
+      val launcher = DSPLauncher.createClientLauncher(client, process.inputStream, process.outputStream, executor) { it }
+      launcher.startListening()
+      val dap = launcher.remoteProxy
+      NativeDebugProcess.await(
+        dap.initialize(
+          InitializeRequestArguments().apply {
+            adapterID = "lldb-dap"
+            pathFormat = "path"
+            linesStartAt1 = true
+            columnsStartAt1 = true
+          },
+        ),
+      )
+      // LLDB 23 defers the attach reply until configurationDone. A core needs no live breakpoints.
+      NativeDebugProcess.configureAttach(dap, mapOf("program" to program, "coreFile" to core), ready) { check(ready.isDone) }
+      val thread = NativeDebugProcess.await(dap.threads()).threads.first()
+      val stack = NativeDebugProcess.await(dap.stackTrace(StackTraceArguments().apply { threadId = thread.id }))
+      val frame = stack.stackFrames.first()
+      check(frame.name == "bar" && frame.line == 4) { "Unexpected core frame: $frame" }
+    } finally {
+      process.destroy()
+      executor.shutdownNow()
+    }
+  }
+
+  private fun rejectedAttach() {
+    // A rejected attach can fail before the adapter sends initialized.
+    val error = EOFException()
+    val rejected =
+      object : IDebugProtocolServer {
+        override fun attach(args: Map<String, Any>) = CompletableFuture.failedFuture<Void>(error)
+      }
+    val failure = runCatching {
+      NativeDebugProcess.configureAttach(rejected, emptyMap(), CompletableFuture()) { error("Unexpected configuration") }
+    }
+      .exceptionOrNull()
+    check(failure is CompletionException && failure.cause === error)
   }
 
   private fun memoryViews() {

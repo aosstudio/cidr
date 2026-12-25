@@ -74,6 +74,7 @@ internal constructor(
 
   private var adapter: Process? = null
   private lateinit var dap: IDebugProtocolServer
+  private val adapterReady = CompletableFuture<Void>()
   private var thread = client.clientData.pid
   @Volatile private var configured = false
   private var waitReleased = false
@@ -233,10 +234,10 @@ internal constructor(
     val mappings = app?.sourceMap.orEmpty().toMutableMap()
     if (state.SOURCE_ROOT.isNotBlank()) mappings[state.SOURCE_ROOT] = root
     if (mappings.isNotEmpty()) options["sourceMap"] = mappings.map { (from, to) -> listOf(from, to) }
-    await(dap.attach(options))
-    breakpoints.install(dap)
-    configured = true
-    await(dap.configurationDone(ConfigurationDoneArguments()))
+    configureAttach(dap, options, adapterReady) {
+      breakpoints.install(dap)
+      configured = true
+    }
     // LLDB 21 returns its pre-resume thread snapshot on the first request.
     // Consume it now so the first stop sees threads created after launch.
     await(dap.threads())
@@ -306,7 +307,9 @@ internal constructor(
     }
   }
 
-  override fun initialized() {}
+  override fun initialized() {
+    adapterReady.complete(null)
+  }
 
   override fun continued(event: ContinuedEventArguments) {
     // Commands such as "continue" resume LLDB without going through XDebugger's toolbar.
@@ -450,6 +453,22 @@ internal constructor(
 
   companion object {
     private val LOG = Logger.getInstance(NativeDebugProcess::class.java)
+
+    internal fun configureAttach(
+      dap: IDebugProtocolServer,
+      options: Map<String, Any>,
+      ready: CompletableFuture<Void>,
+      installBreakpoints: () -> Unit,
+    ) {
+      // LLDB 23 replies to attach only after configurationDone. The initialized event
+      // invites breakpoint configuration regardless of when the reply arrives.
+      val attached = dap.attach(options)
+      attached.whenComplete { _, error -> if (error != null) ready.completeExceptionally(error) }
+      await(ready)
+      installBreakpoints()
+      await(dap.configurationDone(ConfigurationDoneArguments()))
+      await(attached)
+    }
 
     internal fun quote(path: String) = "\"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 

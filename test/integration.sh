@@ -5,7 +5,9 @@ tools=$(realpath "${2:?Expected extracted clang-tools package}")
 lldb=$(realpath "${3:?Expected extracted LLDB host package}")
 servers=$(realpath "${4:?Expected Android LLDB server packages by ABI}")
 ndk=$(realpath "${5:?Expected AOSStudio NDK root}")
-shift 5
+program=$(realpath "${6:?Expected LLDB test executable}")
+core=$(realpath "${7:?Expected matching core dump}")
+shift 7
 cd "$(dirname "$0")/.."
 jdk=${JAVA_HOME:-$studio/jbr}
 bin=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
@@ -60,7 +62,7 @@ JAVA_HOME="$jdk" bash "$studio/plugins/Kotlin/kotlinc/bin/kotlinc" \
 java=("$jdk/bin/java" -Didea.home.path="$work/ide" -Duser.home="$work/home" -Djava.io.tmpdir="$work" -cp "$work/classes:$classpath")
 "${java[@]}" org.aosstudio.test.CppEditsTest "$plugin/clang/bin/clangd" "$work/point.cpp"
 "$bin/clang++" --target=aarch64-linux-android24 -std=c++17 -Werror=ignored-qualifiers -fsyntax-only "$work/point.cpp"
-"${java[@]}" org.aosstudio.test.NativeDebuggerTest "$debugger" "$install" "${debug_cases[@]}"
+"${java[@]}" org.aosstudio.test.NativeDebuggerTest "$debugger" "$install" "$program" "$core" "${debug_cases[@]}"
 "${java[@]}" org.aosstudio.test.NativeSymbolizerTest "${args[@]}"
 
 # Additional IDE tests can mount this plugin in their isolated Studio installation.

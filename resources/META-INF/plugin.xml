@@ -3,7 +3,7 @@
   <module value="com.intellij.cidr.lang"/>
   <module value="com.intellij.modules.cidr.debugger"/>
   <name>AOSStudio CIDR</name>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <vendor>AOSStudio</vendor>
   <description>Android Gradle native workspaces, CMake editing, C/C++ editing with clangd and native debugging with LLDB.</description>
   <idea-version since-build="262" until-build="262.*"/>
