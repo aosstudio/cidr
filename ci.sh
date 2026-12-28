@@ -46,11 +46,11 @@ case ${1:-} in
     test)
         export JAVA_HOME="$studio/jbr"
         bash test.sh "$studio"
-        llvm=https://github.com/aosstudio/llvm-toolchain/releases/download/v23.1.6-1
+        llvm=https://github.com/aosstudio/llvm-toolchain/releases/download/v23.1.6-2
         clang=$(fetch "$llvm/aosstudio-clang-tools-23.1.6-x86_64-linux-gnu.tar.gz" \
-            82dac2564c7117abc1deb61e509c656dc6d78bc22a5b0ccaec84bd9ebefad588)
+            76d9b2e6b2cb58cceab610dd29101d71f53aa50a1d03896beb8f9cb0af46ccbf)
         lldb=$(fetch "$llvm/aosstudio-lldb-23.1.6-x86_64-linux-gnu.tar.gz" \
-            bec9cf9b404118d09e527d97a5b614e1d05c95fd07dbab43367dea2334f0e5d7)
+            9cefb2928a4f0e9a6b3d9ebe4990b1b141cdf2a35df9769e8a6e05a5d171e4ec)
         declare -A servers=(
             [arm64-v8a]=41aee4bb1137b463a9fae9e2731f2f06e585dab955d39187d33017cedea50799
             [armeabi-v7a]=6995807cf10c04cb2263b3f5bf303d0214d3c9d6fc7067ccfa8bbabcabd2e356
@@ -62,8 +62,8 @@ case ${1:-} in
             mkdir -p "$cache/servers/$abi"
             tar -xzf "$server" -C "$cache/servers/$abi"
         done
-        ndk=$(fetch https://github.com/aosstudio/ndk/releases/download/v28.2.13676358-1/aosstudio-ndk-28.2.13676358-x86_64-linux-gnu.zip \
-            f4b1e3ff4e22dc49e1b139a7399ffaf4e6b5a3b22deb490828eb30a47e210d67)
+        ndk=$(fetch https://github.com/aosstudio/ndk/releases/download/v28.2.13676358-2/aosstudio-ndk-28.2.13676358-x86_64-linux-gnu.zip \
+            c2bdae4bb8b74ce48ca2991da52b7609407cad9c4881450e68abf5695d0aa505)
         mkdir -p "$cache"/{clang,lldb}
         tar -xzf "$clang" -C "$cache/clang"
         tar -xzf "$lldb" -C "$cache/lldb"
