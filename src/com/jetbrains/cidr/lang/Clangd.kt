@@ -11,6 +11,8 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -31,6 +33,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import org.eclipse.lsp4j.PublishDiagnosticsParams
+import org.eclipse.lsp4j.SemanticTokenTypes
 
 class Clangd : LspIntegrationProvider {
   override fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspIntegrationProvider.LspClientStarter) {
@@ -82,8 +85,19 @@ class Clangd : LspIntegrationProvider {
 
         override val semanticTokensCustomizer =
           object : LspSemanticTokensSupport() {
+            private val macro = TextAttributesKey.createTextAttributesKey("OC.MACRONAME", DefaultLanguageHighlighterColors.METADATA)
+            private val namespace =
+              TextAttributesKey.createTextAttributesKey("OC.NAMESPACE", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
+
             // The platform default only requests tokens for plain text and TextMate PSI.
             override fun shouldAskServerForSemanticTokens(psiFile: PsiFile) = psiFile.fileType == OCFileType
+
+            override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? =
+              when (tokenType) {
+                SemanticTokenTypes.Macro -> macro
+                SemanticTokenTypes.Namespace -> namespace
+                else -> super.getTextAttributesKey(tokenType, modifiers)
+              }
           }
 
         override val formattingCustomizer =
